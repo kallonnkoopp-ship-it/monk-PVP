@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Monk PVP</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;overflow:hidden;font-family:"Trebuchet MS",sans-serif;color:#fff8e1;background:#123524}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#123524ee;text-align:center}
+h1{font-size:clamp(36px,8vw,80px);margin:0;color:#ffd83d;transform:rotate(-3deg)}
+label,select{font-size:18px}select{font:inherit;padding:6px;border-radius:12px}
+button,input{font:bold 18px "Trebuchet MS",sans-serif;padding:12px 22px;border:0;border-radius:30px}
+button{background:#ffd83d;color:#3b2507;cursor:pointer}button:disabled{opacity:.35;cursor:default}
+#hud{position:fixed;left:16px;top:12px;font-size:20px;text-shadow:0 2px 3px #000;white-space:pre}
+#menu{overflow:auto;justify-content:safe center}[hidden]{display:none}
+#lobby div{margin:4px;font-size:18px}#lobby button{font-size:14px;padding:5px 12px;margin-left:6px}
+#inv{position:fixed;left:50%;top:60%;transform:translateX(-50%);background:#123524ee;padding:14px 22px;border-radius:16px;font-size:20px;white-space:pre}
+#skins button{margin:4px;font-size:15px;padding:7px 14px}
+#locker button{margin:4px;font-size:15px;padding:7px 14px}
+canvas{touch-action:none}#touch{user-select:none;-webkit-user-select:none}#touch>*{position:fixed;touch-action:none}
+#stick{left:24px;bottom:24px;width:130px;height:130px;border-radius:50%;background:#fff3}#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:#ffd83dcc}
+#touch button{width:70px;height:70px;padding:0;border-radius:50%;opacity:.8;font-size:15px}
+#t-fire{right:24px;bottom:100px}#t-jump{right:106px;bottom:24px}#t-gun{right:24px;bottom:182px}#t-load{right:106px;bottom:118px}#t-use{right:188px;bottom:24px}#t-view{right:24px;top:70px}
+#givelist button{margin:4px;font-size:15px;padding:7px 14px}
+#maps button{margin:4px;font-size:15px;padding:7px 14px}
+#packs button{margin:4px;font-size:15px;padding:7px 14px}
+#banlist button{margin:4px;font-size:14px;padding:5px 12px}
+#stamp{position:fixed;left:0;right:0;top:4%;z-index:20;pointer-events:none;text-align:center;font:900 clamp(64px,18vw,220px) Impact,sans-serif;color:#ff1010;text-shadow:0 0 6px #000,4px 6px 0 #000}
+#close{position:absolute;top:12px;right:12px}#open{position:fixed;right:12px;top:12px;display:none}
+#flash{position:fixed;inset:0;background:#e00;opacity:0;pointer-events:none}
+#x{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:26px;pointer-events:none}
+</style><style>#pc,#mob,#tp{display:none!important}</style></head><body>
+<div id="hud"></div><div id="x">+</div>
+<div id="flash"></div><div id="stamp" hidden>BANNED</div><div id="touch" hidden><div id="stick"><div id="knob"></div></div>
+<button id="t-fire">Fire</button><button id="t-jump">Jump</button><button id="t-gun">Gun</button><button id="t-load">Reload</button><button id="t-use">Buy</button><button id="t-view">View</button></div><div id="inv" hidden></div><button id="open">Menu</button><div id="menu"><button id="close" aria-label="Close menu">X</button><h1>Monk PVP</h1>
+<div><input id="name" maxlength="16" aria-label="Your name"> <button id="setname">Change name</button></div>
+<div><input id="code" placeholder="Room code (blank = public)" maxlength="12"> <button id="invbtn">Inventory</button></div>
+<div id="locker" hidden></div>
+<div><button id="invite">Invite a friend</button></div><input id="invitetext" readonly hidden aria-label="Invite to copy" style="width:min(90vw,520px)">
+<label>Mode <select id="mode"><option value="normal">Normal</option><option value="zombies">Zombies (pick how many)</option><option value="zstory">Zombie story</option><option value="wstory">War story</option></select></label>
+<label>Zombies to fight <input type="number" id="zcount" min="1" max="200" value="20" style="width:70px"></label>
+<label><input type="checkbox" id="off"> Offline mode</label>
+<label><input type="checkbox" id="train"> Aim train (stand still, shoot targets)</label>
+<label><input type="checkbox" id="hub"> Lobby (shop, no fighting)</label>
+<label><input type="checkbox" id="battle"> Battlefield (6 min, 10 v 10 bots, offline)</label>
+<label>Battlefield team <select id="team"><option value="red">Red</option><option value="blue">Blue</option></select></label>
+<label>Bots (0 to 10) <input type="number" id="bots" min="0" max="10" value="4" style="width:60px"></label>
+<label>Time of day <select id="time"><option value="morning">Morning</option><option value="noon" selected>Noon</option><option value="sunset">Sunset</option><option value="night">Night</option></select></label>
+<div><input type="password" id="pw" placeholder="Owner or admin code"> <button id="unlock">Unlock</button></div>
+<button id="ownopen" hidden></button>
+<div id="own" hidden><b id="title"></b> <button id="ownx" aria-label="Close this menu">X</button><br><button id="freeze" hidden>Freeze all: off</button><br><label><input type="checkbox" data-k="god"> Infinite health</label> <label><input type="checkbox" data-k="ammo"> Infinite ammo</label>
+<label><input type="checkbox" data-k="fly"> Fly (F on PC)</label> <label><input type="checkbox" data-k="arms"> Long arms (VR)</label>
+<label><input type="checkbox" data-k="aim"> Aimbot</label> <label><input type="checkbox" data-k="esp"> ESP</label> <span id="ownerx" hidden><div><b>Banned players</b><div id="banlist"></div><input id="givecode" readonly hidden aria-label="Unban code"></div><label><input type="checkbox" data-k="rapid"> Rapid fire RPG</label> <label><input type="checkbox" data-k="pierce"> Bypass spawn protection</label>
+<div><select id="dgun"><option value="blaster">Banana Blaster</option><option value="banana5">Banana5</option><option value="rifle">Banana Rifle</option><option value="rpg">RPG</option></select>
+<input type="number" id="dnum" min="0" placeholder="damage" style="width:110px"> <button id="dset">Set damage</button></div> <input type="number" id="amt" value="1000" min="1" style="width:90px" aria-label="Coin amount"> <button id="addcoins">Add coins</button></span></div>
+<div id="round"></div><button id="mapsbtn">Maps</button>
+<div id="maps" hidden><b>Vote for the next map</b><br><button id="v-arena"></button> <button id="v-roofs"></button> <button id="v-court"></button> <button id="v-prison"></button> <button id="v-mansion"></button></div>
+<details id="pass"><summary>Battle pass and skins</summary><p id="coins"></p>
+<div><button id="buy">Buy paid pass ($4)</button></div>
+<div><input id="passcode" type="password" placeholder="Paid pass code"> <button id="passgo">Unlock paid pass</button></div><div id="skins"></div></details>
+<button id="exit" hidden>Leave game</button>
+<button id="petbtn" hidden>Talk to your monkey</button>
+<div id="petbox" hidden><p id="petsay">Peanut: Ooh ooh! Say something!</p><input id="pettext" maxlength="60" placeholder="Say something"> <button id="petsend">Send</button></div>
+<div id="trade" hidden><b>Gift table</b> <input type="number" id="gift" min="1" value="10" style="width:100px" aria-label="Coins to give"><div id="givelist"></div></div>
+<details><summary>Settings</summary>
+<div><label>Graphics <select id="gfx"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select></label></div>
+<div><label>Gore <select id="gore"><option value="0">Off</option><option value="1">Low</option><option value="2">Full</option></select></label></div>
+<div><label>Look sensitivity <input type="range" id="sens" min="0.2" max="3" step="0.1"></label></div></details>
+<button id="atmbtn">Coin ATM</button>
+<div id="atm" hidden><b>Coin ATM (real money)</b><div id="packs"></div><input id="atmcode" placeholder="Code from your purchase"> <button id="redeem">Get coins</button></div>
+<div id="lobby"></div>
+<button id="unbanopen" hidden>UNban</button>
+<div id="banned" hidden><b>UNban</b><p id="yourcode">You are banned from online play. Keep this game open: your code shows here if the owner unbans you.</p><input id="unbancode" placeholder="Unban code"> <button id="unban">Unban me</button></div>
+<div><button id="pc">Play on PC</button> <button id="tp" hidden>Third person: off</button></div><button id="vr" disabled>Play in VR</button><button id="mob">Play on mobile</button>
+<label><input type="checkbox" id="cross"> Crossplay (PC, VR and mobile fight together)</label>
+<div id="msg">PC: WASD move, Space jump, right click to shoot, hold left click to look, V third person, R reload, Tab shows or hides the mouse and menu, hold I for weapons.<br>VR: push off the floor and walls with your hands, trigger to shoot, right stick to turn, hold right stick pressed and point left hand for weapons.</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script>
+const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),$=id=>document.getElementById(id);
+const scene=new T.Scene();scene.background=new T.Color(0x8fd3e8);
+const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.05,200);cam.rotation.order='YXZ';
+const ren=new T.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.xr.enabled=true;document.body.prepend(ren.domElement);
+onresize=()=>{if(ren.xr.isPresenting)return;cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)};
+const sun=new T.HemisphereLight(0xffffff,0x446633,1);scene.add(sun);
+const orb=new T.Mesh(new T.SphereGeometry(4,16,12),new T.MeshBasicMaterial());scene.add(orb);
+// time of day (offline only): sky, light, ground light, brightness, orb colour, orb height
+function setTime(k){const [sky,light,low,power,col,h]={morning:[0xffc9a3,0xfff0d8,0x446633,.85,0xfff2a8,18],noon:[0x8fd3e8,0xffffff,0x446633,1,0xffffe0,60],
+ sunset:[0xf0784a,0xffb27a,0x3a2a4a,.8,0xff5a2a,10],night:[0x0b1636,0x8fa8ff,0x151a2a,.5,0xe8eeff,40]}[k];
+ scene.background.setHex(sky);sun.color.setHex(light);sun.groundColor.setHex(low);sun.intensity=power;orb.material.color.setHex(col);orb.position.set(30,h,-70)}
+setTime('noon');
+const rig=new T.Group();rig.add(cam);scene.add(rig);
+const mat=c=>new T.MeshLambertMaterial({color:c});
+function mesh(g,c,p,x=0,y=0,z=0){const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m}
+const boxes=[];
+let G,L;const maps={};
+function block(x,y,z,w,h,d,c){mesh(new T.BoxGeometry(w,h,d),c,G,x,y,z);L.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)))}
+function newMap(k){G=new T.Group();L=[];scene.add(G);maps[k]={G,L}}
+newMap('arena');block(0,-.5,0,40,1,40,0x4f8a3c);
+for(const s of[-20,20]){block(s,4,0,1,8,40,0x6b4a2b);block(0,4,s,40,8,1,0x6b4a2b)}
+for(const [x,z,h] of[[-10,-10,3],[10,10,3],[-10,10,2],[10,-10,2],[0,0,1],[0,-13,4],[0,13,4],[-14,0,1.5],[14,0,1.5]]){
+ block(x,h/2,z,2,h,2,0x8b5a2b);block(x,h+.2,z,3.5,.4,3.5,0x2f6b2f)}
+newMap('roofs');const roofs=[];
+[[-13,-13,7],[0,-13,6],[13,-13,7.5],[-13,0,6],[0,0,8],[13,0,6.5],[-13,13,7.5],[0,13,6.5],[13,13,7]].forEach(([x,z,h],i)=>{
+ roofs.push([x,h,z]);block(x,h-10,z,9.5,20,9.5,[0x9c5b4a,0x6d7b8a,0xb59a6a][i%3]);block(x+2,h+.5,z-2,1.5,1,1.5,0x555555)});
+// planks join each roof to the one beside it. one tilted board to look at, small flat steps to stand on
+function plank(i,j,ax){const[x1,h1,z1]=roofs[i],[,h2]=roofs[j],len=Math.hypot(3.5,h2-h1),x=ax==='x'?x1+6.5:x1,z=ax==='z'?z1+6.5:z1;
+ const m=mesh(new T.BoxGeometry(ax==='x'?len:1.8,.15,ax==='z'?len:1.8),0xc8944f,G,x,(h1+h2)/2-.07,z),tilt=Math.atan2(h2-h1,3.5);
+ if(ax==='x')m.rotation.z=tilt;else m.rotation.x=-tilt;
+ for(let k=0;k<10;k++){const f=(k+.5)/10,off=-1.75+3.5*f,top=h1+(h2-h1)*f,cx=ax==='x'?x+off:x,cz=ax==='z'?z+off:z,hx=ax==='x'?.18:.9,hz=ax==='z'?.18:.9;
+  L.push(new T.Box3(V(cx-hx,top-.25,cz-hz),V(cx+hx,top,cz+hz)))}}
+maps.roofs.L.push(new T.Box3(V(-18.5,2.7,-18.5),V(18.5,4.7,18.5))); // invisible
+for(let i=0;i<9;i++){if(i%3<2)plank(i,i+1,'x');if(i<6)plank(i,i+3,'z')}
+newMap('aim');block(0,-.5,0,20,1,20,0x6b5a3a);for(const e of[-10,10]){block(e,3,0,1,6,20,0x2f6b4f);block(0,3,e,20,6,1,0x2f6b4f)}
+{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'); // banana picture for the walls
+ x.fillStyle='#fff3c4';x.fillRect(0,0,128,128);x.strokeStyle='#8b5a2b';x.lineWidth=8;x.strokeRect(4,4,120,120);
+ x.fillStyle='#ffd21f';x.beginPath();x.moveTo(30,36);x.quadraticCurveTo(46,118,110,88);x.quadraticCurveTo(62,90,42,32);x.fill();x.fillStyle='#5a3a1a';x.fillRect(29,24,11,13);
+ const m=new T.MeshBasicMaterial({map:new T.CanvasTexture(c)});
+ for(const u of[-5,0,5])for(let side=0;side<4;side++){const pic=new T.Mesh(new T.PlaneGeometry(2.4,2.4),m),a=side*Math.PI/2;
+  pic.position.set(u,3,-9.48).applyAxisAngle(V(0,1,0),a);pic.rotation.y=a;G.add(pic)}}
+const targets=[0,1,2,3].map(()=>{const g=new T.Group();[[.45,0xd01818],[.3,0xffffff],[.15,0xd01818]].forEach(([rad,col],i)=>mesh(new T.CylinderGeometry(rad,rad,.1+i*.02,20),col,g).rotation.x=Math.PI/2);G.add(g);return g});
+const moveTarget=t=>t.position.set(Math.random()*14-7,.8+Math.random()*3.2,-8+Math.random()*5);targets.forEach(moveTarget);
+let training=false,hits=0,thrown=0,third=false;
+newMap('hub');block(0,-.5,0,30,1,30,0x8fbf6a);for(const e of[-15,15]){block(e,2,0,1,4,30,0x8b5a2b);block(0,2,e,30,4,1,0x8b5a2b)}
+newMap('field');const fires=[];
+{block(0,-1.7,0,80,1,80,0x5a4128); // trench floor, top at -1.2
+ let from=-40;for(const t of[-24,-9,9,24,41.5]){const to=Math.min(40,t-1.6);block(0,-.6,(from+to)/2,80,1.2,to-from,0x5f7a36);from=t+1.6}
+ for(const e of[-40.5,40.5]){block(e,2,0,1,7,82,0x4a3a28);block(0,2,e,80,7,1,0x4a3a28)}
+ let n=7;const rnd=()=>(n=(n*9301+49297)%233280)/233280,spot=()=>{let x,z;do{x=rnd()*72-36;z=rnd()*60-30}while([-24,-9,9,24].some(t=>Math.abs(z-t)<2.6));return V(x,0,z)};
+ for(let i=0;i<34;i++){const q=spot();block(q.x,1.5,q.z,.7,3,.7,0x6b4423);mesh(new T.ConeGeometry(1.8,3,8),0x2f5e2a,G,q.x,4,q.z)}
+ for(let i=0;i<14;i++){const q=spot(),g=new T.Group();g.position.copy(q);G.add(g);mesh(new T.BoxGeometry(1.4,.15,.3),0x241a12,g,0,.08,0);
+  const flames=[[0xff5a14,.55,1.3,0],[0xffa51f,.35,1,.3],[0xffe14a,.2,.7,-.25]].map(([c,rad,h,x])=>{const f=new T.Mesh(new T.ConeGeometry(rad,h,8),new T.MeshBasicMaterial({color:c}));f.position.set(x,h/2,x/2);g.add(f);return f});
+  fires.push({p:q,flames})}}
+let battle=false,myTeam='red';const teamScore={red:0,blue:0},TEAM={red:0xc62828,blue:0x1e5bd0};
+const teamOf=id=>id===myId?myTeam:others[id]&&others[id].team,friends=(a,b)=>camp?a!==myId&&b!==myId:battle&&teamOf(a)&&teamOf(a)===teamOf(b);
+// flames flicker, and standing in one burns
+function burn(dt){for(const f of fires){f.flames.forEach((m,i)=>m.scale.y=.8+Math.random()*.45)}
+ const hot=q=>fires.some(f=>Math.hypot(q.x-f.p.x,q.z-f.p.z)<1.1&&q.y>-.2&&q.y<2);
+ burn.t=(burn.t||0)+dt;if(burn.t<.5)return;burn.t=0;const me=mode==='vr'?cam.userData.head||pos:pos;if(hot(me))hurtMe({dmg:10,owner:'fire'});
+ for(const o of Object.values(others))if(o.bot&&hot(o.bot.p))hitBot(o,{dmg:10,owner:'fire'})}
+const deco=(w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,G,x,y,z);
+const yard=(k,floor,wall,h)=>{newMap(k);block(0,-.5,0,40,1,40,floor);for(const e of[-20,20]){block(e,h/2,0,1,h,40,wall);block(0,h/2,e,40,h,1,wall)}};
+// basketball court: lines, two hoops and bleachers
+yard('court',0xc88a4a,0x34495e,6);
+for(const[w,d,x,z]of[[24,.15,0,-14],[24,.15,0,14],[.15,28,-12,0],[.15,28,12,0],[24,.15,0,0]])deco(w,.02,d,0xffffff,x,.01,z);
+{const ring=(rad,c,x,y,z)=>{const m=mesh(new T.TorusGeometry(rad,.07,6,32),c,G,x,y,z);m.rotation.x=Math.PI/2};ring(3,0xffffff,0,.03,0);
+ for(const s of[-1,1]){block(0,2,s*13.6,.4,4,.4,0x555555);block(0,4.2,s*13.2,3,1.8,.2,0xf4f4f4);ring(.6,0xff6a00,0,3.7,s*12.4)}
+ mesh(new T.SphereGeometry(.45,16,12),0xd9621e,G,2,.45,1);
+ for(const s of[-1,1])for(let i=0;i<3;i++)block(s*(14.5+i*1.5),(i+1)*.4,0,1.5,(i+1)*.8,22,0x7f8c8d)}
+// prison: rows of barred cells with open doors, towers and a yard
+yard('prison',0x8d8d8d,0x5c5c5c,8);
+for(const s of[-1,1]){for(let z=-15;z<=15;z+=6){block(s*16.5,1.5,z,7,3,.3,0x6e6e6e);if(z<15){deco(2,.5,1,0x4a5a7a,s*18,.35,z+1)
+   for(const dz of[.6,1.4,2.2,4.6,5.4])block(s*13,1.5,z+dz,.15,3,.15,0x222222)}}
+ for(const e of[-1,1]){block(s*7,2,e*14,2,4,2,0x4a4a4a);block(s*7,4.3,e*14,3.5,.4,3.5,0x333333)}
+ block(s*4,.6,0,3,1.2,1,0x777777);block(0,.6,s*6,1,1.2,3,0x777777)}
+// mansion: rooms with doorways, carpet, stairs to a balcony, furniture
+yard('mansion',0x7a4a2a,0xe8d8b8,7);deco(4,.02,34,0x9c1c1c,0,.01,0);
+for(const s of[-1,1]){for(const e of[-1,1]){block(s*5,1.6,e*9,.4,3.2,8,0xd9c39a);block(s*8.5,1.6,e*5,7,3.2,.4,0xd9c39a);block(s*10,.5,e*11,3,1,1.6,0x6b3a1a);block(s*11,.45,e*2.5,3.5,.9,1.2,0x2f4f8f)}
+ for(const z of[-13,-5,5,13]){block(s*2.8,2.5,z,.5,5,.5,0xf5f0e0)}}
+for(let i=1;i<=6;i++)block(8+i*1.1,i*.25,0,1.1,i*.5,4,0x8b5a2b);block(17.2,2.75,0,4.6,.5,14,0x8b5a2b);
+deco(1.2,.15,1.2,0xf2b90f,0,5.5,0);for(let i=0;i<8;i++)mesh(new T.SphereGeometry(.15,8,6),0xfff3a0,G,Math.cos(i*.785)*.8,5.3,Math.sin(i*.785)*.8);
+let mobile=false,hub=false,map='';function loadMap(k){map=k;boxes.length=0;boxes.push(...maps[k].L);for(const n in maps)maps[n].G.visible=n===k}
+loadMap('arena');
+function spawnPoint(team){if(map==='field')return V(Math.random()*60-30,0,(team||myTeam)==='red'?36:-36);if(map==='hub')return V(Math.random()*12-6,0,6);if(map==='aim')return V(0,0,7);if(map==='roofs'){const[x,h,z]=roofs[Math.random()*9|0];return V(x-2,h,z+2)}for(let i=0;;i++){const a=Math.random()*6.28,q=V(Math.cos(a)*16,.6,Math.sin(a)*16);if(i>30||!boxes.some(b=>b.distanceToPoint(q)<.55)){q.y=0;return q}}}
+// push a sphere out of the level; returns surface normal or null
+function push(c,r){let n=null;for(const b of boxes){const q=b.clampPoint(c,V()),d=c.clone().sub(q),l=d.length();
+ if(l>=r)continue;const o=l>1e-5?d.multiplyScalar((r-l)/l):V(0,b.max.y+r-c.y,0);c.add(o);(n=n||V()).add(o)}return n&&n.normalize()}
+const bananaGeo=new T.TorusGeometry(.12,.035,6,10,2.2);
+const W={blaster:{name:'Banana Blaster',mag:12,delay:250,dmg:20,spread:0},banana5:{name:'Banana5',mag:30,delay:90,dmg:10,spread:.05},
+ rifle:{name:'Banana Rifle',mag:6,delay:700,dmg:50,spread:0},rpg:{name:'RPG',mag:1,delay:1500,dmg:100,spread:0},hammer:{name:'Ban Hammer',mag:1,delay:500,dmg:0,spread:0}};
+let cur='blaster';const mags={};
+function gun(){const g=new T.Group(),box=(k,w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,k,x,y,z);
+ for(const n in W){const k=new T.Group();k.name=n;g.add(k);
+  if(n==='hammer'){box(k,.04,.04,.4,0x8b5a2b,0,.1,-.1).rotation.x=.6;box(k,.14,.28,.14,0xd01818,0,.3,-.25)}
+  else if(n==='rpg'){mesh(new T.CylinderGeometry(.07,.07,.8,10),0x4a5d23,k,0,.02,-.1).rotation.x=Math.PI/2;box(k,.05,.14,.06,0x111111,0,-.09,0);mesh(bananaGeo,0xffe135,k,0,.02,-.55).rotation.y=Math.PI/2}
+  else{box(k,.07,.09,n==='blaster'?.25:n==='banana5'?.38:.6,n==='rifle'?0x2f4f2f:n==='banana5'?0x222222:0x5a3a1a,0,0,-.05);
+   if(n!=='blaster')box(k,.05,n==='banana5'?.2:.1,.06,0x111111,0,-.11,-.1);if(n==='rifle'){box(k,.05,.05,.2,0x111111,0,.13,-.05);box(k,.06,.14,.14,0x5a3a1a,0,-.04,.25)}
+   mesh(bananaGeo,0xffe135,k,0,.07,-.1).rotation.y=Math.PI/2}}
+ showGun(g,'blaster');return g}
+function showGun(g,n){g.children.forEach(k=>k.visible=k.name===n)}
+function monkey(){const g=new T.Group(),head=new T.Group();g.add(head);
+ mesh(new T.SphereGeometry(.25,16,12),0x7a4a24,head);mesh(new T.SphereGeometry(.17,12,10),0xe0b080,head,0,-.04,-.13);
+ mesh(new T.TorusGeometry(.07,.012,6,16,Math.PI),0x3a1208,head,0,-.06,-.3).rotation.z=Math.PI;
+ for(const s of[-1,1]){mesh(new T.SphereGeometry(.09,10,8),0xe0b080,head,s*.27,.04,0);mesh(new T.SphereGeometry(.028,8,6),0x111111,head,s*.07,.03,-.29)}
+ const body=mesh(new T.SphereGeometry(.28,12,10),0x7a4a24,g);
+ const hands=[-1,1].map(()=>{const h=new T.Group();mesh(new T.SphereGeometry(.11,10,8),0x5a3418,h);g.add(h);return h});const kit=gun();hands[1].add(kit);
+ scene.add(g);return{g,head,body,hands,kit,seen:0}}
+// networking: first player in a room hosts and relays. pc and vr ids never mix.
+let peer,conns=[],isHost=false,myId,mode=null,others={},score=0,hp=100,safe=0;
+function send(m,skip){for(const c of conns)if(c!==skip&&c.open)c.send(m)}
+function drop(id){if(others[id]){scene.remove(others[id].g);if(others[id].pet)scene.remove(others[id].pet);delete others[id]}}
+function open(id){return new Promise((ok,no)=>{const p=id?new Peer(id):new Peer();p.on('open',()=>ok(p));p.on('error',e=>{p.destroy();no(e)})})}
+async function join(){
+ const code=$('code').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'')||'public',m=$('cross').checked?'cross':mobile?'mobile':mode;
+ for(let n=1;n<=10;n++){const room=`banana-blasters-v1-${m}-${hub?'hub-':''}${code}-${n}`;
+  try{peer=await open(room);isHost=true;myId=peer.id;
+   peer.on('connection',c=>c.on('open',()=>{if(conns.length>=7){c.send({t:'full'});return}
+    conns.push(c);c.send({t:'ok'});c.on('data',d=>{send(d,c);got(d)});
+    c.on('close',()=>{conns=conns.filter(x=>x!==c);send({t:'left',id:c.peer});drop(c.peer)})}));return}
+  catch(e){if(e.type!=='unavailable-id')throw e}
+  peer=await open();isHost=false;myId=peer.id;
+  const c=peer.connect(room);
+  const ok=await new Promise(res=>{setTimeout(()=>res(false),6000);c.on('data',d=>{if(d.t==='ok')res(true);else if(d.t==='full')res(false);else got(d)})});
+  if(ok){conns=[c];c.on('close',()=>{conns=[];for(const id in others)drop(id);peer.destroy();if(!kicked)join()});return}
+  peer.destroy()}
+ throw new Error('all rooms full')}
+function got(d){if(kicked)return;
+ if(d.t==='s'){const o=others[d.id]||(others[d.id]=monkey());o.seen=performance.now();o.name=nameOk(d.n)?d.n:'monkey';o.pid=d.pid;o.freeze=d.z===true;o.hasPet=d.pt===true;wear(o.head,d.h);paintGun(o.kit,d.gs);{const c=(SKINS[d.sk]||SKINS.brown)[2];o.head.children[0].material.color.setHex(c);o.body.material.color.setHex(c)}o.score=+d.sc||0;o.vote=d.vt;o.map=d.mp;o.round=d.rn;o.joined=+d.j;showGun(o.kit,W[d.w]?d.w:'blaster');o.role=d.r==='owner'||d.r==='admin'?d.r:'';
+  if(role==='owner'&&!o.role&&banOf(d.pid))send({t:'ban',to:d.id,k:banOf(d.pid).k});
+  o.head.position.fromArray(d.p);o.head.rotation.y=d.y;o.body.position.fromArray(d.p).y-=.45;
+  o.hands.forEach((h,i)=>{h.position.fromArray(d.h[i]);h.quaternion.fromArray(d.q[i])})}
+ else if(d.t==='b'){const boss=!!others[d.id]&&others[d.id].role==='owner';shoot(V().fromArray(d.o),V().fromArray(d.d),d.id,boss?Math.max(0,+d.k||0):Math.min(100,+d.k||20),!!d.x,boss&&!!d.p)}
+ else if(d.t==='die'&&(sfx('die',others[d.id]&&others[d.id].head.position),d.by===myId)){score++;coins++;drawPass()}
+ else if(d.t==='admin'){if(d.to===myId&&!role){setRole('admin');$('msg').textContent='You are now an admin. Press Tab for the admin menu.'}}
+ else if(d.t==='kick'||d.t==='ban'){if(d.to===myId&&role!=='owner'){if(d.t==='ban'){save('bb_banned','1');save('bb_banid',String(d.k||''));bannedUI(true);stamp(true);listen()}leave(d.t==='ban'?'You were banned.':'You were kicked.')}else if(d.to!==myId)drop(d.to)}
+ else if(d.t==='coins'){if(d.to===myId&&others[d.from]&&(others[d.from].role==='owner'||hub)&&d.n>0){coins+=Math.min(1000000,Math.floor(d.n));drawPass();drawShop();sfx('buy');$('msg').textContent=`${others[d.from].name} gave you ${d.n} coins.`}}
+ else if(d.t==='take')taken.add(d.id);
+ else if(d.t==='left')drop(d.id)}
+const shots=[];
+function shoot(o,d,owner,dmg=20,boom=false,pierce=false){sfx(boom?'rocket':'shot',o);const m=mesh(bananaGeo,0xffe135,scene);if(boom)m.scale.setScalar(2.5);m.position.copy(o);shots.push({m,v:d.multiplyScalar(22),life:2,owner,dmg,boom,pierce})}
+let last=0,ammo=W[cur].mag,reload=0;
+const OWNER_CODE='banana123'; // change this before uploading
+const ADMIN_CODE='admin690';let freeze=false;
+function toggleFreeze(){if(role!=='owner')return;freeze=!freeze;$('freeze').textContent='Freeze all: '+(freeze?'ON':'off')}
+const frozen=()=>training||voting||role!=='owner'&&Object.values(others).some(o=>o.role==='owner'&&o.freeze);
+const own={pierce:false,rapid:false,aim:false,esp:false,on:false,god:false,ammo:false,fly:false,arms:false},boxesUI=[...document.querySelectorAll('#own input[data-k]')];
+boxesUI.forEach(c=>c.onchange=()=>{own[c.dataset.k]=c.checked;c.blur()});
+$('unlock').onclick=()=>{const v=$('pw').value,as=v===OWNER_CODE?'owner':v===ADMIN_CODE?'admin':'';$('pw').value='';if(!as){$('pw').placeholder='Wrong code';return}try{sessionStorage.setItem('bb_staff',as)}catch(e){}setRole(as)};
+const ownPanel=open=>{$('own').hidden=!open;$('ownopen').hidden=open;$('ownopen').textContent='Open '+(role==='owner'?'owner':'admin')+' menu'};
+$('ownx').onclick=()=>ownPanel(false);$('ownopen').onclick=()=>ownPanel(true);
+$('freeze').onclick=()=>{toggleFreeze();$('freeze').blur()};
+const spares={},left=()=>spares[cur]??3;
+function doReload(){if(!reload&&ammo<W[cur].mag&&left()>0)reload=1.5}
+const lowAmmo=()=>ammo<W[cur].mag||Object.values(spares).some(v=>v<3)||Object.keys(mags).some(k=>k!==cur&&mags[k]<W[k].mag);
+function refill(){for(const k in mags)delete mags[k];for(const k in spares)delete spares[k];ammo=W[cur].mag;reload=0}
+const dmgSet={},dmgOf=g=>role==='owner'&&g in dmgSet?dmgSet[g]:W[g].dmg;
+$('dset').onclick=()=>{if(role!=='owner')return;const g=$('dgun').value,v=$('dnum').value,n=+v;
+ if(v===''||!(n>=0)){delete dmgSet[g];$('msg').textContent=W[g].name+' is back to normal damage.'}else{dmgSet[g]=n;$('msg').textContent=`${W[g].name} now does ${n} damage (100 is a full health bar).`}};
+function fire(o,d){const pierce=own.pierce&&role==='owner';if(safe>0&&!pierce&&!training&&!hub)return;
+ const rapid=own.rapid&&role==='owner'&&cur==='rpg'; // full auto, no reloading
+ if(voting||inv||(mode==='vr'&&(standAt(cam.userData.head||pos)||atTable(cam.userData.head||pos)))||cur==='hammer'||performance.now()-last<(rapid?150:W[cur].delay)||(!rapid&&!own.ammo&&!training&&(reload>0||ammo<=0)))return;last=performance.now();d.normalize();const sp=W[cur].spread;d.x+=(Math.random()-.5)*sp;d.y+=(Math.random()-.5)*sp;d.z+=(Math.random()-.5)*sp;d.normalize();
+ if(!rapid&&!own.ammo&&!training&&--ammo<=0)doReload();
+ if(training)thrown++;
+ if(own.aim&&role){const goals=(training?targets.map(t=>t.position):Object.values(others).map(f=>f.head.position));
+  goals.sort((a,b)=>d.angleTo(a.clone().sub(o))-d.angleTo(b.clone().sub(o)));if(goals[0]){d.copy(goals[0]).sub(o).normalize();o.copy(goals[0]).addScaledVector(d,-.05)}} // start the banana on the target
+ send({t:'b',id:myId,o:o.toArray(),d:d.toArray(),k:dmgOf(cur),x:cur==='rpg',p:pierce});shoot(o,d,myId,dmgOf(cur),cur==='rpg',pierce)}
+// offline bots live in "others" so they are drawn and hit like players
+let offline=false;
+function placeBot(o){const q=spawnPoint(o.team);q.y+=.6;o.bot={team:o.team,p:q,safe:3,mag:12,spares:3,vy:0,hp:100,cool:2+Math.random()*2,goal:V(),think:0}}
+function addBots(){const n=Math.max(0,Math.min(10,parseInt($('bots').value)||0));$('bots').value=n;const count=battle?20:n;
+ for(let i=0;i<count;i++){const o=others['bot'+i]=monkey();if(battle){o.team=i<10?'red':'blue';o.body.material.color.setHex(TEAM[o.team]);mesh(new T.CylinderGeometry(.2,.27,.16,12),TEAM[o.team],o.head,0,.21,0)}o.name=randName();o.role='';o.score=0;placeBot(o)}}
+function clear(a,b){const d=b.clone().sub(a);for(let k=1;k<20;k++){const q=a.clone().addScaledVector(d,k/20);if(boxes.some(x=>x.containsPoint(q)))return false}return true}
+function updateBots(dt,me){for(const id in others){const o=others[id],b=o.bot;if(!b)continue;o.seen=performance.now();
+ if(freeze||voting)continue;
+ if(o.foe&&o.foe[0]==='z'){zombie(o,dt,me);continue}
+ const foes=Object.values(others).filter(f=>!camp&&f!==o&&f.bot&&(!battle||f.bot.team!==b.team)).map(f=>f.bot.p.clone().add(V(0,.3,0)));if(safe<=0&&(!battle||b.team!==myTeam))foes.push(me.clone());
+ foes.sort((x,y)=>x.distanceTo(b.p)-y.distanceTo(b.p));
+ const seen=foes.find(f=>f.distanceTo(b.p)<(camp?60:battle?32:22)&&clear(b.p,f)),target=seen||foes[0]||me,see=!!seen;
+ const to=target.clone().sub(b.p),dist=to.length();
+ if((b.think-=dt)<0){b.think=1+Math.random()*2;
+  if(Math.random()<.5)b.goal.set(target.x,0,target.z);else if(battle)b.goal.set(Math.random()*64-32,0,Math.random()*56-28);else b.goal.set(Math.random()*34-17,0,Math.random()*34-17)}
+ const empty=!b.mag&&!b.spares;
+ if(empty){const crate=pickups.filter(u=>!u.hp&&u.g.visible).sort((x,y)=>x.g.position.distanceTo(b.p)-y.g.position.distanceTo(b.p))[0];
+  if(crate){const c=crate.g.position;b.goal.copy(c);
+   if(Math.hypot(c.x-b.p.x,c.z-b.p.z)<1&&Math.abs(c.y-b.p.y)<1.5){b.mag=12;b.spares=3;taken.add(crate.id)}
+   else if(map==='roofs'){ // go roof to roof along the planks
+    const cell=v=>Math.max(-1,Math.min(1,Math.round(v/13))),i=cell(b.p.x),j=cell(b.p.z),ti=cell(c.x),tj=cell(c.z);
+    if(i!==ti){const lined=Math.abs(b.p.z-j*13)<.6;b.goal.set((lined?i+Math.sign(ti-i):i)*13,0,j*13)}
+    else if(j!==tj){const lined=Math.abs(b.p.x-i*13)<.6;b.goal.set(i*13,0,(lined?j+Math.sign(tj-j):j)*13)}}}}
+ const w=b.goal.clone().sub(b.p);w.y=0;if(w.length()>(empty?.3:1)&&(empty||!(see&&dist<5))){w.normalize();b.p.addScaledVector(w,(map==='roofs'?5:map==='field'?4.5:3)*dt);
+  if(map!=='arena'&&map!=='roofs'&&b.vy===0){const q=b.p.clone().addScaledVector(w,.8);q.y-=.3;if(boxes.some(x=>x.containsPoint(q))){b.vy=8.2;b.p.x-=w.z*2*dt;b.p.z+=w.x*2*dt}} // hop out of trenches and around trees
+  const ax=b.p.x+w.x*.8,az=b.p.z+w.z*.8;if(map==='roofs'&&b.vy===0&&!boxes.some(x=>ax>x.min.x&&ax<x.max.x&&az>x.min.z&&az<x.max.z))b.vy=8}
+ if(b.p.y<-6)placeBot(o);
+ b.vy-=18*dt;b.p.y+=b.vy*dt;const nr=push(b.p,.5);
+ if(nr&&nr.y>.5){b.vy=!empty&&Math.random()<.01?8:0}else if(nr&&Math.random()<.04)b.vy=7;
+ if(empty&&map==='arena'&&nr&&Math.abs(nr.y)<.5){b.p.x+=nr.z*3*dt;b.p.z-=nr.x*3*dt}
+ keepIn(b.p);if(map==='roofs'&&b.p.y<5.4&&b.vy===0&&Math.random()<.05)b.vy=8.5;
+ const yaw=Math.atan2(-to.x,-to.z),head=b.p.clone();head.y+=.6;
+ o.head.position.copy(head);o.head.rotation.y=yaw;o.body.position.copy(b.p).y+=.15;
+ o.hands.forEach((h,i)=>{h.position.set(i?.3:-.3,-.25,-.3).applyAxisAngle(V(0,1,0),yaw).add(head);h.rotation.y=yaw});
+ b.safe-=dt;
+ if((b.cool-=dt)<0&&see&&b.mag&&b.safe<=0){b.cool=o.foe==='boss'?.1:1.2+Math.random()*1.5;if(!--b.mag&&b.spares){if(!battle&&!camp)b.spares--;if(o.foe==='boss'){b.mag=60;b.cool=10}else{b.mag=12;b.cool+=1.5}}const from=o.hands[1].position.clone(),d=target.clone().sub(from).normalize();
+  d.x+=(Math.random()-.5)*.07;d.y+=(Math.random()-.5)*.05;d.z+=(Math.random()-.5)*.07;shoot(from,d.normalize(),id,o.foe==='boss'?8:20)}}}
+// random health and ammo pickups that move every 20 seconds
+const taken=new Set(),pickups=[0,1,2,3].map(k=>{const g=new T.Group(),hp=k<2;
+ if(hp){mesh(new T.BoxGeometry(.6,.2,.2),0xe02424,g);mesh(new T.BoxGeometry(.2,.6,.2),0xe02424,g)}
+ else{mesh(new T.BoxGeometry(.5,.35,.35),0x5a3a1a,g);mesh(bananaGeo,0xffe135,g,0,.25,0).scale.setScalar(1.8)}
+ g.visible=false;scene.add(g);return{g,hp,k,id:''}});
+function spot(seed){if(map==='field')return V(seed*37%70-35,.6,seed*53%64-32);if(map==='roofs'){const[x,h,z]=roofs[seed%9];return V(x+2,h+.6,z+2)}for(let i=1;;i++){const rnd=n=>{const x=Math.sin(seed*12.9898+i*78.233+n)*43758.5453;return x-Math.floor(x)};
+ const q=V(rnd(1)*34-17,.6,rnd(2)*34-17);if(!boxes.some(b=>b.distanceToPoint(q)<.4))return q}}
+function updatePickups(chest){if(training||hub){pickups.forEach(u=>u.g.visible=false);return}const epoch=Math.floor(Date.now()/20000);
+ for(const u of pickups){u.id=epoch+':'+u.k;const q=spot(epoch*4+u.k);u.g.position.copy(q);u.g.rotation.y+=.03;u.g.visible=!taken.has(u.id);
+  if(u.g.visible&&chest.distanceTo(q)<1.2&&(u.hp?hp<100:lowAmmo())){if(u.hp)hp=Math.min(100,hp+30);else refill();
+   taken.add(u.id);send({t:'take',id:u.id})}}}
+// names, roles, kick and ban
+const load=k=>{try{return localStorage.getItem(k)}catch(e){return null}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const rot=t=>t.replace(/[a-z]/g,c=>String.fromCharCode((c.charCodeAt(0)-84)%26+97)),squash=t=>t.replace(/(.)\1+/g,'$1');
+const anywhere=rot('shpx fuvg ovgpu phag qvpx chffl juber fyhg onfgneq cravf intvan cbea uvgyre avttre avttn snttbg ergneq genaal jrgonpx penpxre').split(' ');
+const whole=rot('nff snt fcvp xvxr pbba qlxr tbbx puvax anmv encr pbpx qnza uryy phz frk cvff').split(' ');
+function nameOk(n){if(typeof n!=='string'||!/^[A-Za-z0-9_ ]{2,16}$/.test(n))return false;
+ const leet=n.toLowerCase().replace(/[013457]/g,c=>({0:'o',1:'i',3:'e',4:'a',5:'s',7:'t'}[c]));
+ const all=leet.replace(/[^a-z]/g,''),words=leet.split(/[^a-z]+/).concat(all);
+ return !anywhere.some(w=>all.includes(w)||squash(all).includes(squash(w)))&&!words.some(w=>whole.includes(w))}
+function randName(){let n;do{n='monkey'+Array.from({length:4},()=>'BCDFGHJKLMNPQRTVWXZ23456789'[Math.random()*27|0]).join('')}while(!nameOk(n));return n}
+let myName=load('bb_name'),kicked=false,role='';if(!nameOk(myName))myName=randName();
+const myPid=load('bb_pid')||Math.random().toString(36).slice(2);save('bb_pid',myPid);
+// the owner's ban list
+let banList=[];try{banList=JSON.parse(load('bb_banlist'))||[]}catch(e){}
+for(const pid of(load('bb_bans')||'').split(','))if(pid&&!banList.some(b=>b.pid===pid))banList.push({pid,name:'(older ban)',k:'',when:''});
+// big red BANNED. ms of 0 keeps it up
+let stampTimer=0,stamp3d=null;
+function stamp(on,ms){clearTimeout(stampTimer);$('stamp').hidden=!on;
+ if(!stamp3d){const c=document.createElement('canvas');c.width=512;c.height=160;const x=c.getContext('2d');x.font='900 130px Impact,sans-serif';x.textAlign='center';x.lineWidth=14;x.strokeText('BANNED',256,128);x.fillStyle='#ff1010';x.fillText('BANNED',256,128);
+  stamp3d=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));stamp3d.scale.set(1,.31,1);stamp3d.position.set(0,.12,-1.2);stamp3d.renderOrder=20;cam.add(stamp3d)}
+ stamp3d.visible=on&&mode!=='pc';if(on&&ms)stampTimer=setTimeout(()=>stamp(false),ms)}
+const banOf=pid=>banList.find(b=>b.pid===pid),saveBans=()=>{save('bb_banlist',JSON.stringify(banList));save('bb_bans','')};
+// the unban code is worked out from the player, this ban and your owner code
+function unbanCode(pid,k){let h=2166136261;for(const c of pid+'|'+k+'|'+OWNER_CODE)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return 'UN-'+h.toString(36).toUpperCase()}
+function addBan(o){let b=banOf(o.pid);if(!b){b={pid:o.pid,name:o.name,k:Math.random().toString(36).slice(2,8),when:new Date(Date.now()).toLocaleDateString()};banList.push(b);saveBans();mail=mail.filter(m=>m.pid!==o.pid);saveMail();drawBans()}return b.k}
+function drawBans(){const box=$('banlist');box.textContent=banList.length?'':'Nobody is banned.';
+ for(const b of banList){const d=document.createElement('div');d.textContent=`${b.name} ${b.when} `;const u=document.createElement('button');u.textContent='Unban';
+  u.onclick=()=>{if(role!=='owner')return;banList=banList.filter(x=>x!==b);saveBans();drawBans();const c=$('givecode');c.hidden=false;c.value=unbanCode(b.pid,b.k);mail.push({pid:b.pid,name:b.name,code:c.value});saveMail();deliver();
+   $('msg').textContent=`${b.name} is unbanned. Their code will show on their screen when their game is open.`};d.appendChild(u);box.appendChild(d)}}
+// after an unban, the owner's game delivers the code to the banned player's "mailbox"
+const BOX='monkpvp-unban-v1-';let mailbox=null,mail=[];try{mail=JSON.parse(load('bb_mail'))||[]}catch(e){}
+const saveMail=()=>save('bb_mail',JSON.stringify(mail)),myCode=()=>unbanCode(myPid,load('bb_banid')||'');
+function showCode(){if(load('bb_gotcode')!==myCode())return;$('yourcode').textContent='You were unbanned! Your code is '+myCode()+'. Type it below.';$('banned').hidden=false}
+function listen(){if(mailbox||!load('bb_banned'))return;const box=mailbox=new Peer(BOX+myPid);
+ box.on('error',()=>{box.destroy();if(mailbox===box)mailbox=null});
+ box.on('connection',c=>c.on('data',d=>{if(d&&d.code===myCode()){save('bb_gotcode',d.code);showCode();c.send('ok')}}))}
+function deliver(){if(role!=='owner')return;for(const m of mail){const q=new Peer(),done=()=>q.destroy();q.on('error',done);
+  q.on('open',()=>{const c=q.connect(BOX+m.pid);c.on('open',()=>c.send({code:m.code}));c.on('data',d=>{if(d==='ok'){mail=mail.filter(x=>x.pid!==m.pid);saveMail();$('msg').textContent=`${m.name} has been shown their unban code.`;done()}})});setTimeout(done,8000)}}
+function bannedUI(on){$('unbanopen').hidden=!on;if(!on)$('banned').hidden=true}
+$('unbanopen').onclick=()=>{$('banned').hidden=!$('banned').hidden};
+bannedUI(!!load('bb_banned'));if(load('bb_banned')){stamp(true);showCode();listen()}
+setInterval(()=>{listen();deliver()},10000);
+$('unban').onclick=()=>{if($('unbancode').value.trim().toUpperCase()!==unbanCode(myPid,load('bb_banid')||'')){$('msg').textContent='That unban code is not right.';return}
+ save('bb_banned','');save('bb_gotcode','');if(mailbox){mailbox.destroy();mailbox=null}bannedUI(false);stamp(false);$('unbancode').value='';$('msg').textContent='You are unbanned. Welcome back!'};
+$('name').value=myName;
+$('setname').onclick=()=>{const n=$('name').value.trim();if(!nameOk(n)){$('msg').textContent='That name is not allowed. Use 2 to 16 letters or numbers, no swearing or slurs.';return}
+ myName=n;save('bb_name',n);$('msg').textContent='Name changed to '+n};
+function setRole(x){role=x;if(x==='owner'){drawBans();bannedUI(false);stamp(false)}staffPass();own.on=true;ownPanel(true);$('pw').parentNode.hidden=x==='owner';$('freeze').hidden=x!=='owner';$('ownerx').hidden=x!=='owner';$('title').textContent=x==='owner'?'Owner menu':'Admin menu'}
+function leave(why){kicked=true;mode=null;document.exitPointerLock&&document.exitPointerLock();menu(true);$('msg').textContent=why+' Reload the page to continue.';
+ const c=board.getContext('2d');c.clearRect(0,0,256,64);c.fillStyle='#000';c.fillText(why,128,40);tex.needsUpdate=true;
+ for(const id in others)drop(id);setTimeout(()=>peer&&peer.destroy(),300)}
+function act(kind,id){const o=others[id];if(!o||!role||o.role==='owner'||(kind!=='kick'&&role!=='owner'))return;
+ if(kind==='give'){const n=Math.floor(+$('amt').value);if(!(n>0))return;send({t:'coins',to:id,from:myId,n});$('msg').textContent=`Sent ${n} coins to ${o.name}.`;return}
+ if(kind==='ban')stamp(true,3000);
+ if(o.bot){drop(id);return}
+ const k=kind==='ban'?addBan(o):'';
+ send({t:kind,to:id,k});if(kind!=='admin')drop(id)}
+const actions=o=>!role||o.role==='owner'?[]:o.bot?(role==='owner'?['kick','ban']:['kick']):['kick',...(role==='owner'?['give','ban',...(o.role?[]:['admin'])]:[])];
+const actionName={give:'Give coins',kick:'Kick',ban:'Ban',admin:'Make admin'};
+let shownBoard='';
+setInterval(()=>{const list=Object.entries(others),sig=JSON.stringify([mode,role,myName,list.map(([id,o])=>[id,o.name,o.role])]);
+ if(sig===shownBoard)return;shownBoard=sig;const box=$('lobby');box.textContent='';if(!mode)return;
+ const row=t=>{const d=document.createElement('div');d.textContent=t;box.appendChild(d);return d};
+ row('In this lobby');row(myName+' (you'+(role?', '+role:'')+')');
+ if(role==='owner'&&!list.length)row('Ban buttons appear here when another monkey joins.');
+ for(const[id,o]of list){const d=row(o.name+(o.role?' ('+o.role+')':''));
+  for(const k of actions(o)){const b=document.createElement('button');b.textContent=actionName[k];b.onclick=()=>act(k,id);d.appendChild(b)}}},500);
+function nameTag(o){if(o.shown!==o.name){o.shown=o.name;const c=document.createElement('canvas');c.width=256;c.height=48;const x=c.getContext('2d');
+  x.font='bold 28px sans-serif';x.textAlign='center';x.lineWidth=5;x.strokeText(o.name,128,34);x.fillStyle='#fff';x.fillText(o.name,128,34);
+  if(o.tag)o.g.remove(o.tag);o.tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));o.tag.scale.set(1.3,.25,1);o.g.add(o.tag)}
+ o.tag.position.copy(o.head.position).y+=.5}
+// rounds: 2 minutes of play, then 20 seconds of voting. online lobbies follow the clock
+let voting=false,inv=false,roundNo=null,startAt=0,myVote='arena',winner='',pointed='',slide=0;const joinedAt=Date.now();
+const mapName={arena:'Arena',roofs:'Rooftops',court:'Basketball Court',prison:'Prison',mansion:'Mansion'},clock=()=>{const t=(Date.now()-(offline?startAt:0))/1000,play=battle?360:120,full=play+20,left=t%full;return{n:Math.floor(t/full),vote:left>=play,secs:Math.ceil(left>=play?full-left:play-left)}};
+const tally=k=>(myVote===k)+Object.values(others).filter(o=>o.vote===k).length;
+function updateRound(){if(camp)return;if(hub){$('round').textContent='Lobby: walk up to an item. E on PC or trigger in VR to buy or wear it.';return}if(training){$('round').textContent='Aim train. Use Leave game to exit.';return}const c=clock();
+ if(c.n!==roundNo){const keys=Object.keys(mapName),most=Math.max(...keys.map(tally)),top=keys.filter(k=>tally(k)===most);roundNo=c.n;teamScore.red=teamScore.blue=0;loadMap(battle?'field':top[c.n%top.length]);
+  score=0;for(const o of Object.values(others))if(o.bot){o.score=0;placeBot(o)}spawn()}
+ if(!offline){const old=Object.values(others).filter(o=>o.joined<joinedAt&&o.round===c.n).sort((a,b)=>a.joined-b.joined)[0];
+  if(old&&maps[old.map]&&old.map!==map){loadMap(old.map);spawn()}}
+ if(c.vote&&!voting){const best=[{name:myName,score},...Object.values(others)].sort((a,b)=>(b.score||0)-(a.score||0))[0];
+  winner=battle?`Battle over! ${teamScore.red===teamScore.blue?'Draw':teamScore.red>teamScore.blue?'Red team wins':'Blue team wins'}, Red ${teamScore.red} to Blue ${teamScore.blue}.`:`Round over! ${best.name} wins with ${best.score||0} splats.`;voting=true;mouse=false;
+  if(mode==='pc'){document.exitPointerLock&&document.exitPointerLock();menu(true)}}
+ if(!c.vote&&voting){voting=false;winner='New round! Click X to play.'}
+ $('round').textContent=`${winner} ${voting?'Next round in':'Time left'} ${c.secs}s. Map: ${mapName[map]||'Battlefield'}`;
+ for(const k in mapName)$('v-'+k).textContent=`Vote ${mapName[k]} (${tally(k)})${myVote===k?' ✓':''}`}
+function equip(n){if(camp&&n!=='hammer'&&!guns().includes(n))return;if(!W[n]||(n==='rpg'&&!owned.has('rpg'))||n===cur||(n==='hammer'&&(mode!=='vr'||role!=='owner')))return;mags[cur]=ammo;cur=n;ammo=n in mags?mags[n]:W[n].mag;reload=0;if(ammo<=0)doReload();
+ showGun(myGun,n);pads.forEach(p=>showGun(p.gun,n==='hammer'&&!(p.src&&p.src.handedness==='right')?'':n))}
+const guns=()=>camp?['blaster',...camp.guns]:['blaster','banana5','rifle',...(owned.has('rpg')?['rpg']:[])];
+function openInv(){if(voting||!mode)return;inv=true;pointed=cur;slide=guns().indexOf(cur);mouse=false;drawInv()}
+function closeInv(){if(!inv)return;inv=false;$('inv').hidden=true;cards.forEach(c=>c.visible=false);equip(pointed)}
+function drawInv(){if(mode==='pc'){$('inv').hidden=false;$('inv').textContent=guns().map((g,i)=>`${g===pointed?'▶ ':''}${i+1}. ${W[g].name}`).join('\n')+'\nMove mouse or press a number, let go of I'}}
+const cards=Object.keys(W).map(n=>{const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle=n==='hammer'?'#d01818':'#123524';x.fillRect(0,0,256,64);
+ x.fillStyle='#fff';x.font='bold 28px sans-serif';x.textAlign='center';x.fillText(W[n].name,128,42);const q=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));q.userData=n;q.visible=false;rig.add(q);return q});
+let stickHeld=false,lastHead=null;
+function vrExtras(dt,local,yaw){cam.userData.yaw=yaw+rig.rotation.y;cam.userData.head=local.clone().applyQuaternion(rig.quaternion).add(rig.position);const R=pads.find(p=>p.src&&p.src.handedness==='right'),Lf=pads.find(p=>p.src&&p.src.handedness==='left');
+ const b=R&&R.src.gamepad&&R.src.gamepad.buttons[3],down=!!(b&&b.pressed);
+ if(down&&!stickHeld){openInv();if(inv){const list=cards.filter(c=>c.userData==='hammer'?role==='owner':guns().includes(c.userData)),up=V(0,1,0);
+   list.forEach((c,i)=>{c.position.set((i-(list.length-1)/2)*.36,-.1,-1).applyAxisAngle(up,yaw).add(local);c.visible=true})}}
+ if(!down&&stickHeld)closeInv();stickHeld=down;
+ if(inv&&Lf){const d=V(0,0,-1).applyQuaternion(Lf.aim.quaternion);let best=.25;
+  for(const c of cards)if(c.visible){const a=d.angleTo(c.position.clone().sub(Lf.aim.position));if(a<best){best=a;pointed=c.userData}}
+  for(const c of cards)c.scale.set(c.userData===pointed?.42:.32,c.userData===pointed?.105:.08,1)}
+ for(const p of pads)if(hub&&p.fire&&!p.was)buy(local.clone().applyQuaternion(rig.quaternion).add(rig.position));
+ if(voting)for(const p of pads)if(p.fire&&p.src)if(!p.was){const k=Object.keys(mapName);myVote=k[(k.indexOf(myVote)+(p.src.handedness==='left'?k.length-1:1))%k.length]}
+ for(const p of pads)p.was=p.fire;
+ // ban hammer: a real swing that touches a monkey bans it
+ if(cur==='hammer'&&R&&!inv&&!voting){const head=V(0,.3,-.25).applyQuaternion(R.view.quaternion).add(R.view.position),local2=head.clone().sub(rig.position);
+  if(lastHead&&local2.distanceTo(lastHead)/dt>1.5)for(const id in others){const o=others[id];if(head.distanceTo(o.head.position)<.45||head.distanceTo(o.body.position)<.45)act('ban',id)}
+  lastHead=local2}else lastHead=null}
+// damage and explosions. nobody gets hurt in the lobby
+const booms=[];
+function hurtMe(sh){if(hub||(safe>0&&!sh.pierce)||own.god||friends(sh.owner,myId))return;hp-=sh.dmg;hurt=.6;if(hp<=0){sfx('die');send({t:'die',id:myId,by:sh.owner});if(camp)camp.restart=true;if(battle&&teamOf(sh.owner))teamScore[teamOf(sh.owner)]++;if(others[sh.owner]&&others[sh.owner].bot)others[sh.owner].score++;spawn()}}
+function hitBot(o,sh){if(o.bot&&(o.bot.safe<=0||sh.pierce)&&(o.bot.hp-=sh.dmg)<=0){if(sh.owner===myId)score++;else if(others[sh.owner])others[sh.owner].score++;sfx('die',o.head.position);if(battle&&teamOf(sh.owner))teamScore[teamOf(sh.owner)]++;if(o.foe)drop(o.id);else placeBot(o)}} // bots never give coins
+function explode(sh,chest){const at=sh.m.position,m=new T.Mesh(new T.SphereGeometry(.65,12,10),new T.MeshBasicMaterial({color:0xff8c1a,transparent:true}));m.position.copy(at);scene.add(m);booms.push({m,t:0});sfx('boom',at);
+ const near=Object.entries(others).filter(([id])=>id!==sh.owner&&!friends(sh.owner,id)).map(([id,o])=>({o,d:at.distanceTo(o.body.position)}));
+ if(sh.owner!==myId&&!friends(sh.owner,myId))near.push({me:true,d:at.distanceTo(chest)});
+ for(const v of near.filter(v=>v.d<5).sort((x,y)=>x.d-y.d).slice(0,4))v.me?hurtMe(sh):hitBot(v.o,sh); // 4 monkeys at most
+ if(training)for(const t of targets)if(at.distanceTo(t.position)<2.5){hits++;moveTarget(t)}}
+// sounds are made in code. browsers only allow audio after a click or key press
+let ac,hiss;
+function wake(){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!ac){ac=new C();hiss=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=hiss.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}ac.resume()}
+addEventListener('pointerdown',wake);addEventListener('keydown',wake);
+function sfx(kind,at){const ear=mode==='vr'?cam.userData.head||pos:pos;if(kind==='die')bleed(at||ear);if(!ac)return;const vol=at?1/(1+at.distanceTo(ear)/5):1;if(vol<.12)return;
+ const play=(src,len,level,delay=0)=>{const g=ac.createGain(),t=ac.currentTime+delay;g.gain.setValueAtTime(level*vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);src.connect(g);g.connect(ac.destination);src.start(t);src.stop(t+len)};
+ const tone=(type,from,to,len,level,delay=0)=>{const o=ac.createOscillator(),t=ac.currentTime+delay;o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+len);play(o,len,level,delay)};
+ const noise=(cut,len,level)=>{const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=hiss;f.type='lowpass';f.frequency.value=cut;n.connect(f);play({connect:g=>f.connect(g),start:t=>n.start(t),stop:t=>n.stop(t)},len,level)};
+ if(kind==='step')noise(500,.08,.35);
+ if(kind==='shot'){tone('square',700,140,.1,.12);noise(2500,.06,.2)}
+ if(kind==='rocket'){tone('sawtooth',180,50,.4,.25);noise(900,.4,.4)}
+ if(kind==='boom')noise(350,.8,1);
+ if(kind==='buy'){tone('sine',880,880,.1,.25);tone('sine',1320,1320,.2,.25,.1)}
+ if(kind==='die')tone('sawtooth',420,60,.6,.22)}
+function footsteps(who,p){const last=who.foot||(who.foot={p:p.clone(),far:0});const d=Math.hypot(p.x-last.p.x,p.z-last.p.z);
+ if(d<1&&Math.abs(p.y-last.p.y)<.12)last.far+=d;last.p.copy(p);if(last.far>1.6){last.far=0;sfx('step',p)}}
+let sens=1,gore=2;const drops=[],pools=[];
+const bloodGeo=new T.SphereGeometry(.06,6,4),bloodMat=new T.MeshBasicMaterial({color:0x9b0000}),poolGeo=new T.CircleGeometry(.55,16);
+function bleed(at){if(!gore||hub)return;
+ for(let i=0;i<(gore>1?30:8)&&drops.length<240;i++){const m=new T.Mesh(bloodGeo,bloodMat);m.position.copy(at);scene.add(m);drops.push({m,v:V(Math.random()*5-2.5,Math.random()*4+1,Math.random()*5-2.5),t:.9})}
+ if(gore>1){let y=-99;for(const b of boxes)if(at.x>b.min.x&&at.x<b.max.x&&at.z>b.min.z&&at.z<b.max.z&&b.max.y<at.y&&b.max.y>y&&!(map==='roofs'&&b.max.y===4.7))y=b.max.y;
+  if(y>-99){const m=new T.Mesh(poolGeo,bloodMat);m.rotation.x=-Math.PI/2;m.position.set(at.x,y+.02,at.z);scene.add(m);pools.push({m,t:8});if(pools.length>30)scene.remove(pools.shift().m)}}}
+function flow(dt){for(const[list,fall]of[[drops,true],[pools,false]])for(let i=list.length-1;i>=0;i--){const q=list[i];q.t-=dt;if(fall){q.v.y-=12*dt;q.m.position.addScaledVector(q.v,dt)}if(q.t<0){scene.remove(q.m);list.splice(i,1)}}}
+// zombie and story modes (offline)
+let camp=null,foeId=0;
+const WAR=[{n:'Backyard Skirmish',map:'arena',foes:5,gun:'banana5'},{n:'Rooftop Raid',map:'roofs',foes:8,gun:'rifle'},{n:'Trench War',map:'field',foes:12},{n:'Prison Break',map:'prison',foes:14},{n:'BOSS: The Banana King',map:'mansion',foes:6,boss:8000,gun:'rpg'}];
+const ZOM=[{n:'The First Bite',map:'arena',foes:10,gun:'banana5'},{n:'Cell Block Z',map:'prison',foes:20,gun:'rifle'},{n:'Haunted Mansion',map:'mansion',foes:30},{n:'BOSS: Zombie Kong',map:'court',foes:10,boss:6000}];
+function enemy(kind,hp,big){const id='e'+foeId++,o=others[id]=monkey(),z=kind[0]==='z';Object.assign(o,{foe:kind,big,team:'blue',role:'',score:0,id,name:big>1?(z?'Zombie Kong':'Banana King'):z?'zombie':'soldier'});
+ placeBot(o);for(let i=0;i<30&&o.bot.p.distanceTo(pos)<10;i++)placeBot(o);o.bot.hp=hp;
+ const col=z?0x4f8f3a:big>1?0xf2b90f:0x55602f;o.head.children[0].material.color.setHex(col);o.body.material.color.setHex(col);
+ if(!z)mesh(new T.CylinderGeometry(.2,.27,.16,12),big>1?0xd01818:0x333a1f,o.head,0,.21,0);o.head.scale.setScalar(big);o.body.scale.setScalar(big)}
+function startLevel(){for(const id in others)drop(id);const c=camp;
+ const list=c.type==='wstory'?WAR:ZOM;c.lv=c.type==='zombies'?{n:'Zombie attack',map:'arena',foes:Math.max(1,Math.min(200,parseInt($('zcount').value)||20))}:list[c.i];
+ c.guns=c.type==='zombies'?['banana5','rifle']:list.slice(0,c.i).map(l=>l.gun).filter(g=>g&&g!=='rpg');
+ loadMap(c.lv.map);spawn();equip('blaster');c.queue=c.lv.foes;c.kind=c.type==='wstory'?'soldier':'z';c.boss=null;c.summons=0;c.wait=0;c.done=c.restart=false;
+ if(c.lv.boss){enemy(c.kind==='z'?'zboss':'boss',c.lv.boss,2.2);c.boss=others['e'+(foeId-1)];
+  if(c.kind!=='z'){const o=c.boss;o.bot.mag=60;const gunG=new T.Group();o.hands[1].add(gunG);o.kit.visible=false;
+   for(let i=0;i<6;i++){const a=i*1.047;mesh(new T.CylinderGeometry(.035,.035,1.1,8),0x333333,gunG,Math.cos(a)*.11,Math.sin(a)*.11,-.55).rotation.x=Math.PI/2}
+   mesh(new T.BoxGeometry(.34,.34,.45),0x1c1c1c,gunG,0,0,.1);mesh(bananaGeo,0xffe135,gunG,0,.28,.1).scale.setScalar(1.6)}}}
+function campUpdate(dt){if(!camp)return;const c=camp,say=t=>{c.status=t;$('round').textContent=t;$('hud').textContent+='\n'+t};
+ if(c.restart){c.restart=false;startLevel();c.note=3;return}
+ let alive=Object.values(others).filter(o=>o.foe).length;while(c.queue>0&&alive<14){enemy(c.kind,c.kind==='z'?60:100,1);c.queue--;alive++}
+ const b=c.boss&&others[c.boss.id];if(b&&c.summons<2&&b.bot.hp<c.lv.boss*(2-c.summons)/3){c.summons++;c.queue+=5} // the boss calls for help twice
+ if(!alive&&!c.queue&&!c.done){c.done=true;c.wait=6;coins+=20;
+  if(c.type!=='zombies'){if(c.lv.gun==='rpg'){owned.add('rpg');drawShop()}const list=c.type==='wstory'?WAR:ZOM;c.i=(c.i+1)%list.length;save('bb_'+c.type,c.i)}drawPass();sfx('buy')}
+ if(c.done){const g=c.lv.gun;say(`${c.lv.n} cleared! +20 coins${g?'  Unlocked: '+W[g].name:''}`);
+  if((c.wait-=dt)<0&&c.type!=='zombies')startLevel();return}
+ c.note=Math.max(0,(c.note||0)-dt);
+ say(`${c.note?'You were knocked out. Try again! ':''}${c.type==='zombies'?'':'Level '+(c.i+1)+': '}${c.lv.n}. Enemies left ${alive+c.queue}${b?'  BOSS HP '+Math.ceil(b.bot.hp)+(b.foe==='boss'&&b.bot.cool>1?'  MINIGUN RELOADING '+Math.ceil(b.bot.cool)+'s':''):''}`)}
+// zombies never shoot: they walk at you and bite
+function zombie(o,dt,me){const b=o.bot,to=me.clone().sub(b.p),flat=V(to.x,0,to.z),dist=flat.length(),big=o.big;flat.normalize();b.safe-=dt;b.cool-=dt;
+ if(dist>.8*big)b.p.addScaledVector(flat,(big>1?3.6:2.6)*dt);b.vy-=18*dt;b.p.y+=b.vy*dt;const nr=push(b.p,.5);if(nr&&nr.y>.5)b.vy=0;
+ const q=b.p.clone().addScaledVector(flat,.8);q.y-=.3;if(b.vy===0&&boxes.some(x=>x.containsPoint(q))){b.vy=8.2;b.p.x-=flat.z*2*dt;b.p.z+=flat.x*2*dt}
+ keepIn(b.p);if(to.length()<.9+big*.5&&b.cool<0){b.cool=1;hurtMe({dmg:big>1?35:10,owner:o.id})}
+ const yaw=Math.atan2(-to.x,-to.z);o.head.position.copy(b.p).y+=.6*big;o.head.rotation.y=yaw;o.body.position.copy(b.p).y+=.15*big;
+ o.hands.forEach((h,i)=>{h.visible=true;h.children.forEach((m,k)=>m.visible=!k);h.position.set((i?.3:-.3)*big,-.15,-.6*big).applyAxisAngle(V(0,1,0),yaw).add(o.head.position)})}
+// player
+const pos=V(),vel=V(),keys={};let grounded=false,mouse=false;
+function spawn(){refill();const p=spawnPoint();vel.set(0,0,0);if(training||hub)cam.rotation.set(0,0,0);hp=100;safe=3;
+ if(mode==='vr'){rig.position.copy(p)}else{pos.copy(p).y+=training?.5:1;cam.rotation.set(0,training||hub?0:Math.atan2(p.x,p.z),0)}}
+// read both the physical key and the typed letter so WASD works on more keyboards
+const names={w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD',ArrowUp:'KeyW',ArrowLeft:'KeyA',ArrowDown:'KeyS',ArrowRight:'KeyD',' ':'Space',Shift:'ShiftLeft',r:'KeyR',o:'KeyO',e:'KeyE',v:'KeyV',f:'KeyF',i:'KeyI'};
+function key(e,down){if(e.target.matches&&e.target.matches('input:not([type=checkbox]),select'))return;
+ const k=names[e.key]||names[String(e.key).toLowerCase()]||e.code;keys[k]=down;
+ if(mode==='pc'){if(e.code!=='Escape')e.preventDefault();if(down&&k==='KeyR')doReload();
+  if(down&&!e.repeat&&k==='KeyE')buy(pos);
+  if(down&&!e.repeat&&k==='KeyV')setThird(!third);
+  if(k==='KeyI'){if(down&&!e.repeat&&$('menu').style.display==='none')openInv();if(!down)closeInv()}
+  if(inv&&down&&/^Digit[1-4]$/.test(e.code)&&guns()[+e.code[5]-1]){slide=+e.code[5]-1;pointed=guns()[slide];drawInv()}
+  if(down&&!e.repeat&&k==='KeyF'&&own.on){own.fly=!own.fly;boxesUI.find(c=>c.dataset.k==='fly').checked=own.fly;vel.set(0,0,0)}
+  if(down&&!e.repeat&&(k==='KeyO'||k==='Tab')){if(document.pointerLockElement)document.exitPointerLock();else menu($('menu').style.display==='none')}}}
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mouse=false});
+const focusGame=()=>{if(document.activeElement)document.activeElement.blur();window.focus();ren.domElement.focus()};
+ren.domElement.tabIndex=0;
+onmousedown=e=>{if(mode==='pc'&&!mobile&&e.target===ren.domElement){if(e.button===2)mouse=true;if(!document.pointerLockElement)lock()}};
+onmouseup=e=>{if(e.button===2)mouse=false};oncontextmenu=e=>{if(mode==='pc')e.preventDefault()};
+onmousemove=e=>{if(inv&&mode==='pc'){slide=Math.max(0,Math.min(guns().length-1,slide+e.movementX*.01));pointed=guns()[Math.round(slide)];drawInv()}
+ else if(mode==='pc'&&!mobile&&(e.buttons&1)&&e.target!==$('close')){cam.rotation.y-=e.movementX*.0022*sens;cam.rotation.x=Math.max(-1.5,Math.min(1.5,cam.rotation.x-e.movementY*.0022*sens))}};
+document.addEventListener('pointerlockchange',()=>{if(mode==='pc')menu(!document.pointerLockElement);for(const k in keys)keys[k]=false;mouse=false});
+const myGun=gun();myGun.position.set(.2,-.18,-.45);myGun.scale.setScalar(1.4);cam.add(myGun);
+const pads=[0,1].map(i=>{const aim=ren.xr.getController(i),grip=ren.xr.getControllerGrip(i),p={aim,grip,view:new T.Group(),anchor:null,n:null,fire:false,src:null};
+ aim.addEventListener('connected',e=>p.src=e.data);aim.addEventListener('selectstart',()=>p.fire=true);aim.addEventListener('selectend',()=>p.fire=false);
+ mesh(new T.SphereGeometry(.09,10,8),0x5a3418,p.view);p.gun=gun();p.view.add(p.gun);p.view.visible=false;scene.add(p.view);rig.add(aim,grip);return p});
+const world=v=>v.clone().applyQuaternion(rig.quaternion).add(rig.position);
+const board=document.createElement('canvas');board.width=256;board.height=64;const tex=new T.CanvasTexture(board);
+const label=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false}));label.scale.set(.4,.1,1);label.position.set(0,-.25,-1);label.visible=false;cam.add(label);
+let turned=false,hurt=0;
+const red=new T.Mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({color:0xee0000,transparent:true,opacity:0,depthTest:false}));red.position.z=-.5;red.visible=false;cam.add(red);
+const menu=v=>{if(!v&&voting&&mode==='pc')return;$('menu').style.display=v?'flex':'none';$('open').style.display=v?'none':'block';$('touch').hidden=v||!mobile;if(v&&mobile){mouse=false;for(const k in keys)keys[k]=false}ren.domElement.style.cursor=!v&&mode==='pc'?'none':'auto'};
+const lock=()=>{if(mobile)return;focusGame();try{const q=ren.domElement.requestPointerLock();q&&q.catch(()=>{})}catch(e){}};
+$('close').onclick=()=>{menu(false);if(mode==='pc')lock()};$('open').onclick=()=>menu(true);
+addEventListener('keydown',e=>{if(e.code==='Escape'&&!document.pointerLockElement)menu($('menu').style.display==='none')});
+const LIMIT={court:19,prison:19,mansion:19,field:39,arena:19,roofs:17.6,hub:14,aim:9};
+const keepIn=v=>{const m=LIMIT[map];v.x=Math.max(-m,Math.min(m,v.x));v.z=Math.max(-m,Math.min(m,v.z));v.y=Math.min(25,v.y)};
+// camera sits behind and above the eyes, stopping short of walls
+function behind(eye,d){const want=eye.clone().addScaledVector(d,-3.2);want.y+=.7;const out=eye.clone();
+ for(let k=1;k<=16;k++){const q=eye.clone().lerp(want,k/16);if(boxes.some(b=>b.distanceToPoint(q)<.2))break;out.copy(q)}return out}
+const self=monkey();self.g.visible=false;
+function views(){pets();if(mode==='pc'&&grounded&&!own.fly)footsteps(rig,pos);for(const o of Object.values(others))footsteps(o,o.body.position);for(const o of Object.values(others)){if(!o.esp){o.esp=new T.Mesh(new T.SphereGeometry(.55,8,6),new T.MeshBasicMaterial({color:0x39ff14,wireframe:true,depthTest:false,transparent:true}));o.esp.renderOrder=10;o.g.add(o.esp)}
+  o.esp.visible=own.esp&&!!role;o.esp.position.copy(o.head.position).y-=.25;if(o.tag){o.tag.material.depthTest=!o.esp.visible;o.tag.renderOrder=11}}
+ const on=mode==='pc'&&third;self.g.visible=on;if(mode!=='pc')return;myGun.visible=!third;if(!on)return;
+ const eye=cam.position.clone(),yaw=cam.rotation.y;self.head.position.copy(eye);self.head.rotation.y=yaw;self.body.position.copy(eye).y-=.45;
+ self.hands.forEach((h,i)=>{h.position.set(i?.25:-.3,-.25,-.4).applyQuaternion(cam.quaternion).add(eye);h.quaternion.copy(cam.quaternion)});
+ showGun(self.kit,cur);wear(self.head,hat);paintGun(self.kit,gskin);const col=SKINS[skin][2];self.head.children[0].material.color.setHex(col);self.body.material.color.setHex(col);
+ cam.position.copy(behind(eye,cam.getWorldDirection(V())))}
+function updatePC(dt){const y=cam.rotation.y,f0=V(-Math.sin(y),0,-Math.cos(y)),f=V(-Math.sin(y),0,-Math.cos(y)),r=V(-f.z,0,f.x);
+ const w=f.multiplyScalar(!!keys.KeyW-!!keys.KeyS).add(r.multiplyScalar(!!keys.KeyD-!!keys.KeyA)).normalize().multiplyScalar(own.fly?11:6);
+ vel.x=w.x;vel.z=w.z;if(own.fly){const d=V(0,0,-1).applyEuler(cam.rotation),side=V(-f0.z,0,f0.x);
+  vel.copy(d.multiplyScalar(!!keys.KeyW-!!keys.KeyS).add(side.multiplyScalar(!!keys.KeyD-!!keys.KeyA)));
+  vel.y+=!!keys.Space-!!(keys.ShiftLeft||keys.ShiftRight);vel.clampLength(0,1).multiplyScalar(11);grounded=false}else{vel.y-=18*dt;if(keys.Space&&grounded){vel.y=8;grounded=false}}
+ if(frozen())vel.set(0,0,0);pos.addScaledVector(vel,dt);keepIn(pos);const n=push(pos,.5);grounded=!!n&&n.y>.5;if(n&&Math.abs(n.y)>.5)vel.y=0;
+ cam.position.copy(pos).y+=.6;
+ if(mouse){cam.updateMatrixWorld();const d=cam.getWorldDirection(V()),aim=third?behind(cam.position,d).addScaledVector(d,3.3):cam.position.clone();
+  for(let k=0;k<160;k++){aim.addScaledVector(d,.25);if(boxes.some(b=>b.containsPoint(aim))||Object.values(others).some(o=>aim.distanceTo(o.head.position)<.4||aim.distanceTo(o.body.position)<.4))break}
+  const muzzle=third?V(.25,-.2,-.6).applyQuaternion(cam.quaternion).add(cam.position):myGun.localToWorld(V(0,.07,-.22));fire(muzzle,aim.sub(muzzle))}
+ return{head:cam.position.clone(),yaw:y,hands:[V(-.3,-.3,-.3),V(.25,-.2,-.4)].map(v=>v.applyQuaternion(cam.quaternion).add(cam.position)),q:[cam.quaternion,cam.quaternion]}}
+const sheet=document.createElement('canvas');sheet.width=256;sheet.height=160;const stex=new T.CanvasTexture(sheet);
+const panel=new T.Sprite(new T.SpriteMaterial({map:stex,depthTest:false}));panel.scale.set(.5,.31,1);panel.position.set(0,.05,-1);panel.visible=false;cam.add(panel);
+let pick=0,show=0,held=false;
+function vrMenu(dt){const down=i=>pads.some(p=>p.src&&p.src.gamepad&&p.src.gamepad.buttons[i]&&p.src.gamepad.buttons[i].pressed);
+ const next=down(4),flip=down(5),list=(own.on?[['god','Infinite health'],['ammo','Infinite ammo'],['fly','Fly (left trigger)'],['arms','Long arms'],['aim','Aimbot'],['esp','ESP'],...(role==='owner'?[['rapid','Rapid fire RPG'],['pierce','Bypass protection']]:[])]:[])
+  .map(([k,n])=>
+  ({text:()=>`${n}: ${own[k]?'ON':'off'}`,run:()=>{own[k]=!own[k];boxesUI.find(c=>c.dataset.k===k).checked=own[k]}}));
+ if(role==='owner')list.push({text:()=>`Freeze all: ${freeze?'ON':'off'}`,run:toggleFreeze});
+ for(const[id,o]of Object.entries(others))for(const k of actions(o))list.push({text:()=>`${actionName[k]} ${o.name}`,run:()=>act(k,id)});
+ if(role==='owner')list.push({text:()=>`Add 1000 coins (${coins})`,run:()=>{coins+=1000;drawPass();drawShop()}});
+ if(owned.has('pet'))list.push({text:()=>'Talk to your monkey',run:()=>say(petReply(['hi','tip','joke','banana'][Math.random()*4|0]))});
+ list.push({text:()=>'Leave game',run:quit});
+ pick%=list.length;
+ if((next||flip)&&!held){if(show>0){if(next)pick=(pick+1)%list.length;else list[pick].run()}show=5}
+ held=next||flip;show-=dt;panel.visible=show>0;if(!panel.visible)return;
+ const c=sheet.getContext('2d');c.fillStyle='#123524';c.fillRect(0,0,256,160);c.font='bold 18px sans-serif';
+ const top=Math.floor(pick/4)*4;list.slice(top,top+4).forEach((item,i)=>{const on=top+i===pick;c.fillStyle=on?'#ffd83d':'#fff';c.fillText((on?'> ':'')+item.text(),12,30+i*30)});
+ c.fillStyle='#aaa';c.font='14px sans-serif';c.fillText('A/X next    B/Y toggle',12,150);stex.needsUpdate=true}
+function updateVR(dt,frame){const pose=frame&&frame.getViewerPose(ren.xr.getReferenceSpace());if(!pose)return;
+ const local=V().copy(pose.transform.position);let head=world(local);const move=V(),hands=[];let touching=0;
+ for(const p of pads){const hand=head.clone().add(world(p.grip.position).sub(head).multiplyScalar(own.arms?2.3:1.35)); // longer monkey arms
+  const test=hand.clone(),n=push(test,p.anchor?.14:.1);
+  if(p.anchor&&p.anchor.clone().sub(hand).dot(p.n)<-.02)p.anchor=null;
+  else if(!p.anchor&&n){p.anchor=test;p.n=n;sfx('step')}
+  if(p.anchor&&p.anchor.distanceTo(hand)>(own.arms?2:1))p.anchor=null;
+  if(p.anchor){move.add(p.anchor.clone().sub(hand));touching++}
+  hands.push(hand)}
+ const flyer=own.fly&&pads.find(p=>p.fire&&p.src&&p.src.handedness==='left');
+ if(flyer){pads.forEach(p=>p.anchor=null);touching=0;vel.set(0,0,-1).applyQuaternion(flyer.aim.quaternion).applyQuaternion(rig.quaternion).multiplyScalar(8);move.copy(vel).multiplyScalar(dt)}
+ else if(touching){move.divideScalar(touching);vel.lerp(move.clone().divideScalar(dt).clampLength(0,9),.35)}
+ else{vel.y-=9.8*dt;move.copy(vel).multiplyScalar(dt)}
+ const body=head.clone().add(move);body.y-=.4;const before=body.clone(),n=push(body,.35);
+ if(n){move.add(body.sub(before));const into=vel.dot(n);if(into<0)vel.addScaledVector(n,-into);if(!touching&&n.y>.5){vel.x*=.85;vel.z*=.85}}
+ if(frozen()){move.set(0,0,0);vel.set(0,0,0);pads.forEach(p=>p.anchor=null)}
+ const next=head.clone().add(move);keepIn(next);move.copy(next).sub(head);
+ rig.position.add(move);head.add(move);
+ vrMenu(dt);
+ const stick=pads.find(p=>p.src&&p.src.handedness==='right'),x=stick&&stick.src.gamepad?stick.src.gamepad.axes[2]||0:0;
+ if(inv||Math.abs(x)<.3)turned=false;else if(!turned&&Math.abs(x)>.7){turned=true;rig.rotation.y-=Math.sign(x)*Math.PI/4;rig.position.add(head.clone().sub(world(local)))}
+ const q=new T.Quaternion().copy(pose.transform.orientation).premultiply(rig.quaternion);
+ const yaw=new T.Euler().setFromQuaternion(q,'YXZ').y;
+ const shown=hands.map((h,i)=>{const p=pads[i],v=p.anchor?p.anchor.clone():h.add(move);
+  p.view.position.copy(v);p.view.quaternion.copy(p.aim.quaternion).premultiply(rig.quaternion);p.view.visible=!!p.src;
+  if(p.fire&&!(own.fly&&p.src&&p.src.handedness==='left')){const d=V(0,0,-1).applyQuaternion(p.view.quaternion);fire(v.clone().addScaledVector(d,.3),d)}return v});
+ vrExtras(dt,local,new T.Euler().setFromQuaternion(new T.Quaternion().copy(pose.transform.orientation),'YXZ').y);
+ // order network hands left, right
+ const i=pads[0].src&&pads[0].src.handedness==='right'?[1,0]:[0,1];
+ return{head,yaw,hands:i.map(k=>shown[k]),q:i.map(k=>pads[k].view.quaternion)}}
+let prev=0,tick=0;
+ren.setAnimationLoop((t,frame)=>{const dt=Math.min((t-prev)/1000,.05)||.016;prev=t;
+ if(mode){updateRound();const me=mode==='vr'?updateVR(dt,frame):updatePC(dt);
+  if(me){safe-=dt;tick+=dt;if(reload>0&&(reload-=dt)<=0){reload=0;spares[cur]=left()-1;ammo=W[cur].mag}
+   if(tick>.05){tick=0;send({t:'s',id:myId,n:myName,pid:myPid,r:role,sk:skin,h:hat,pt:owned.has('pet'),gs:gskin,z:freeze,w:cur,sc:score,vt:myVote,mp:map,rn:roundNo,j:joinedAt,p:me.head.toArray(),y:me.yaw,h:me.hands.map(v=>v.toArray()),q:me.q.map(q=>q.toArray())})}
+   const chest=me.head.clone();chest.y-=.25;
+   if(offline)updateBots(dt,chest);
+   updatePickups(chest);
+   if(battle&&!voting)burn(dt);
+   if(me.head.y<-6){sfx('die');spawn()}
+   for(const id in others)nameTag(others[id]);
+   for(let i=shots.length-1;i>=0;i--){const sh=shots[i];sh.life-=dt;sh.m.rotation.z+=12*dt;let gone=sh.life<0;
+    const steps=Math.ceil(sh.v.length()*dt/.15),at=sh.m.position;
+    for(let k=0;k<steps&&!gone;k++){at.addScaledVector(sh.v,dt/steps);
+     if(sh.boom){const near=(q,d)=>at.distanceTo(q)<d; // rockets explode on contact
+      if(boxes.some(x=>x.containsPoint(at))||(sh.owner!==myId&&near(chest,.7))||Object.entries(others).some(([id,o])=>id!==sh.owner&&(near(o.head.position,.6)||near(o.body.position,.6)))||(training&&targets.some(t=>near(t.position,.6)))){explode(sh,chest);gone=true;break}
+      continue}
+     if(boxes.some(x=>x.containsPoint(at))){gone=true;break}
+     if(sh.owner!==myId&&!friends(sh.owner,myId)&&(at.distanceTo(chest)<.55||at.distanceTo(me.head)<.35)){gone=true;
+      hurtMe(sh);break}
+     if(training){const t=targets.find(t=>at.distanceTo(t.position)<.5);if(t){hits++;moveTarget(t);gone=true;break}}
+     for(const id in others){const o=others[id];if(id===sh.owner||friends(sh.owner,id)||(at.distanceTo(o.head.position)>.45*(o.big||1)&&at.distanceTo(o.body.position)>.4*(o.big||1)))continue;
+      gone=true;hitBot(o,sh);break}}
+    if(gone){scene.remove(sh.m);shots.splice(i,1)}}
+   for(let i=booms.length-1;i>=0;i--){const x=booms[i];x.t+=dt;x.m.scale.setScalar(1+x.t*7);x.m.material.opacity=.8-x.t*2;if(x.t>.4){scene.remove(x.m);booms.splice(i,1)}}
+   flow(dt);
+   hurt=Math.max(0,hurt-dt*1.5);$('flash').style.opacity=hurt;red.material.opacity=hurt;red.visible=hurt>0;
+   for(const id in others)if(performance.now()-others[id].seen>8000)drop(id);
+   const hint=shopHint(me.head);const text=`${battle?`RED ${teamScore.red} - ${teamScore.blue} BLUE (you: ${myTeam})  `:''}HP ${own.god?'∞':Math.max(0,hp)}  Ammo ${own.ammo?'∞':reload?'...':ammo+' (+'+left()+' reloads)'+(!ammo&&!left()?' FIND A CRATE':'')}  Splats ${score}${own.fly?'  Flying':''}${frozen()&&!training?'  FROZEN':''}${safe>0&&!training&&!hub?'  PROTECTED '+Math.ceil(safe)+'s':''}`;
+   $('hud').textContent=hint?`${coins} coins${hint}`:training?`Aim train\nHits ${hits} / ${thrown}  (${thrown?Math.round(hits/thrown*100):0}%)`:`${myName}  ${W[cur].name}  ${coins} coins  ${hub?'Lobby':battle?'Battlefield  '+clock().secs+'s':mapName[map]+'  '+clock().secs+'s'}${voting?' (voting)':''}\n${text}\n${offline?'Offline':($('cross').checked?'CROSSPLAY':mobile?'MOBILE':mode.toUpperCase())+' lobby'}, ${Object.keys(others).length+1} monkey(s)`;
+   campUpdate(dt);
+   if(mode==='vr'){const c=board.getContext('2d');c.clearRect(0,0,256,64);c.font='bold 18px sans-serif';c.fillStyle='#000';c.textAlign='center';c.fillText(camp?camp.status||'':hint?hint.trim():training?`Hits ${hits} / ${thrown}`:voting?`Trigger to vote: ${mapName[myVote]}`:`${clock().secs}s  ${text}`,128,40);tex.needsUpdate=true}}}
+ if(mode)views();
+ ren.render(scene,cam)});
+async function start(m){
+ if(mode){if(mode==='pc'&&m==='pc'){menu(false);lock()}return}
+ try{
+  if(m==='vr'){const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+   await ren.xr.setSession(s);s.addEventListener('end',()=>location.reload());myGun.visible=false;label.visible=true}
+  else lock();
+  training=$('train').checked;battle=!training&&$('battle').checked;myTeam=$('team').value;camp=!training&&['zombies','zstory','wstory'].includes($('mode').value)?{type:$('mode').value,i:+load('bb_'+$('mode').value)||0}:null;if(camp){battle=false;myTeam='red'}offline=!!camp||training||battle||$('off').checked;hub=!training&&!battle&&$('hub').checked;startAt=Date.now();
+ if(!offline&&load('bb_banned')&&role!=='owner'){$('msg').textContent='You are banned from online play. Offline mode still works.';return}mode=m;if(offline){setTime($('time').value);if(training)loadMap('aim');else if(battle){loadMap('field');addBots()}else if(!hub&&!camp)addBots()}
+  if(camp){hub=false;startLevel()}
+  if(hub)loadMap('hub');spawn();$('pc').textContent='Resume';$('vr').disabled=true;$('exit').hidden=false;$('tp').hidden=m!=='pc';
+  for(const k of['code','off','bots','time','train','hub','battle','team','cross','mob','mode','zcount'])$(k).disabled=true;
+  if(offline){$('msg').textContent='Offline match running.';return}
+  $('msg').textContent='Finding a lobby...';
+  await join();$('msg').textContent='Connected. Room code is set for this session.';
+ }catch(e){$('msg').textContent='Could not connect or start: '+(e.type||e.message)+'. Reload and try again.'}}
+$('mapsbtn').onclick=e=>{$('maps').hidden=!$('maps').hidden;e.target.blur()};
+for(const k in mapName){$('v-'+k).textContent='Vote '+mapName[k];$('v-'+k).onclick=e=>{myVote=k;e.target.blur()}}
+// battle pass: free gets 12 coins a day, paid gets 50 a day and every skin
+const PASS_CODE='goldbanana'; // give this to people who buy the paid pass, and change it first
+const BUY_URL=''; // paste the link to your $4 itch.io page here
+const isPaid=()=>paid||!!role; // owner and admins get the paid pass free while they have the role
+function topUp(){const today=new Date(Date.now()).toDateString();if(load('bb_top')===today)return;save('bb_top',today);coins+=38}
+function staffPass(){if(!paid)topUp();drawPass()}
+const SKINS={brown:['Brown',0,0x7a4a24],blue:['Blue',36,0x2f6fd0],pink:['Pink',36,0xe86aa6],ghost:['Ghost',60,0xe8e8f0],shadow:['Shadow',96,0x222228],gold:['Golden',120,0xf2b90f]};
+let coins=+load('bb_coins')||0,paid=load('bb_paid')==='1',skin=load('bb_skin')||'brown';
+const owned=new Set((load('bb_owned')||'brown').split(',')),has=k=>isPaid()||owned.has(k);if(!SKINS[skin]||!has(skin))skin='brown';
+function paintHand(h){pads.forEach(p=>p.view.children[0].material.color.setHex(SKINS[h][2]))}
+function drawPass(){save('bb_coins',coins);save('bb_owned',[...owned].join(','));save('bb_skin',skin);
+ $('coins').textContent=`${coins} coins. ${isPaid()?'Paid pass: 50 coins a day, all skins free':'Free pass: 12 coins a day'}.`;
+ const box=$('skins');box.textContent='';for(const k in SKINS){const[n,cost]=SKINS[k],b=document.createElement('button');
+  b.textContent=k===skin?n+' ✓':has(k)?'Wear '+n:`Buy ${n} (${cost})`;b.disabled=!has(k)&&coins<cost;
+  b.onclick=()=>{if(!has(k)){if(coins<cost)return;coins-=cost;owned.add(k);sfx('buy')}skin=k;paintHand(k);drawPass()};box.appendChild(b)}}
+function daily(){const today=new Date(Date.now()).toDateString();if(load('bb_day')===today)return;save('bb_day',today);
+ const got=isPaid()?50:12;if(got===50)save('bb_top',today);coins+=got;drawPass();$('msg').textContent=`Daily login: you got ${got} coins.`}
+$('buy').onclick=()=>{if(isPaid())$('msg').textContent='You already have the paid pass.';
+ else if(BUY_URL){window.open(BUY_URL,'_blank');$('msg').textContent='After paying, enter your pass code below.'}
+ else $('msg').textContent='The store is not set up yet.'};
+$('passgo').onclick=()=>{const ok=$('passcode').value===PASS_CODE;$('passcode').value='';
+ if(!ok){$('passcode').placeholder='Wrong code';return}
+ if(!paid){paid=true;save('bb_paid','1');topUp();$('msg').textContent='Paid pass unlocked. Today topped up to 50 coins.'}drawPass()};
+daily();drawPass();paintHand(skin);setInterval(daily,60000);
+// leaving reloads the page, which gives a clean start menu
+function quit(){kicked=true;if(peer)peer.destroy();const xr=ren.xr.isPresenting&&ren.xr.getSession();
+ if(xr)xr.end();else setTimeout(()=>location.reload(),200)}
+$('exit').onclick=quit;
+try{const staff=sessionStorage.getItem('bb_staff');if(staff)setRole(staff)}catch(e){} // stay unlocked after leaving
+// lobby shop: hats and the RPG, paid with coins
+const ITEMS={banana:['Banana Hat',50],party:['Party Hat',100],shades:['Cool Shades',150],tophat:['Top Hat',250],crown:['Crown',1000],rpg:['RPG Gun',5000],gold:['Gold Gun',300],red:['Red Gun',100],ice:['Ice Gun',150],galaxy:['Galaxy Gun',500],pet:['Pet Monkey',500]};
+const GUNSKINS={gold:0xf2b90f,red:0xd01818,ice:0x7fd8ff,galaxy:0x6a2fd0};let gskin=load('bb_gskin')||'';if(!GUNSKINS[gskin]||!owned.has(gskin))gskin='';
+// galaxy skin picture: stars, plus black holes with glowing rings
+const galaxyTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),dot=(px,py,rad,col)=>{x.fillStyle=col;x.beginPath();x.arc(px,py,rad,0,6.3);x.fill()};
+ x.fillStyle='#2a1266';x.fillRect(0,0,128,128);for(let i=0;i<70;i++)dot(Math.random()*128,Math.random()*128,Math.random()<.12?3:1.4,i%5?'#ffffff':'#ffe98a');
+ for(const[px,py]of[[30,34],[94,60],[52,102]]){dot(px,py,15,'#c45cff');dot(px,py,12,'#ff9d2e');dot(px,py,9,'#000000')}
+ return new T.CanvasTexture(c)})();
+function paintGun(kit,k){kit.children.forEach(g=>{if(g.name!=='hammer')g.children.forEach(m=>{if(m.geometry===bananaGeo)return;if(m.userData.base===undefined)m.userData.base=m.material.color.getHex();const map=k==='galaxy'?galaxyTex:null;if(m.material.map!==map){m.material.map=map;m.material.needsUpdate=true}
+  m.material.color.setHex(map?0xffffff:GUNSKINS[k]??m.userData.base)})})}
+function paintMine(){paintGun(myGun,gskin);pads.forEach(p=>paintGun(p.gun,gskin))}
+let hat=load('bb_hat')||'';if(!owned.has(hat)||hat==='rpg')hat='';
+function hatModel(k){const g=new T.Group(),cyl=(a,b,h,c,y)=>mesh(new T.CylinderGeometry(a,b,h,16),c,g,0,y,0);
+ if(k==='pet'){const ball=(rad,c,x,y,z)=>mesh(new T.SphereGeometry(rad,12,10),c,g,x,y,z);ball(.13,0x9a6430,0,0,0);ball(.12,0x9a6430,0,.2,0);ball(.08,0xf0c490,0,.18,-.07);
+  for(const x of[-1,1]){ball(.045,0xf0c490,x*.13,.22,0);ball(.015,0x111111,x*.035,.22,-.145)}mesh(new T.TorusGeometry(.1,.02,6,14,4),0x9a6430,g,0,-.02,.17).rotation.y=Math.PI/2}
+ if(k==='banana')mesh(bananaGeo,0xffe135,g,0,.3,0).scale.setScalar(2);
+ if(k==='party')cyl(0,.14,.34,0xe86aa6,.4);
+ if(k==='shades'){for(const x of[-.08,.08])mesh(new T.BoxGeometry(.11,.07,.03),0x111111,g,x,.04,-.31);mesh(new T.BoxGeometry(.06,.015,.02),0x111111,g,0,.05,-.31)}
+ if(k==='tophat'){cyl(.25,.25,.03,0x111111,.23);cyl(.15,.15,.3,0x111111,.38)}
+ if(k==='crown'){cyl(.17,.15,.1,0xf2b90f,.27);for(let i=0;i<5;i++){const a=i*1.257;mesh(new T.ConeGeometry(.045,.13,8),0xf2b90f,g,Math.cos(a)*.14,.37,Math.sin(a)*.14)}}
+ if(k==='rpg'){const q=gun();showGun(q,'rpg');q.rotation.y=Math.PI/2;g.add(q)}return g}
+function wear(head,k){if(head.userData.hat===k)return;head.userData.hat=k;if(head.userData.model)head.remove(head.userData.model);
+ head.userData.model=ITEMS[k]&&k!=='rpg'?hatModel(k):null;if(head.userData.model)head.add(head.userData.model)}
+const stands=Object.keys(ITEMS).map((k,i)=>{const x=i<6?(i-2.5)*3.2:(i-7.5)*3.2,z=i<6?-6:-10,G=maps.hub.G;mesh(new T.BoxGeometry(1,1,1),0x6b4a2b,G,x,.5,z);maps.hub.L.push(new T.Box3(V(x-.5,0,z-.5),V(x+.5,1,z+.5)));
+ let item;if(GUNSKINS[k]){item=new T.Group();const q=gun();showGun(q,'rifle');paintGun(q,k);q.rotation.y=Math.PI/2;item.add(q)}else item=hatModel(k);item.scale.setScalar(k==='rpg'||GUNSKINS[k]?1.6:2);item.position.set(x,k==='shades'?1.3:k==='rpg'||GUNSKINS[k]?1.4:.95,z);if(k==='shades')item.position.z+=.5;G.add(item);
+ const c=document.createElement('canvas');c.width=256;c.height=64;const tx=new T.CanvasTexture(c),sign=new T.Sprite(new T.SpriteMaterial({map:tx}));sign.scale.set(2,.5,1);sign.position.set(x,2.5,z);G.add(sign);return{k,x,z,c,tx}});
+// inventory: wear anything you already own
+function drawLocker(){const box=$('locker');box.textContent='';
+ const row=(title,keys,now,pick)=>{const d=document.createElement('div');d.textContent=title+': ';
+  for(const k of['',...keys]){const b=document.createElement('button');b.textContent=(k?ITEMS[k][0]:'None')+(k===now?' ✓':'');b.onclick=()=>{pick(k);drawShop()};d.appendChild(b)}box.appendChild(d)};
+ row('Gun skin',Object.keys(GUNSKINS).filter(k=>owned.has(k)),gskin,k=>{gskin=k;save('bb_gskin',k);paintMine()});
+ row('Cosmetic',Object.keys(ITEMS).filter(k=>k!=='rpg'&&k!=='pet'&&!GUNSKINS[k]&&owned.has(k)),hat,k=>{hat=k;save('bb_hat',k)})}
+$('invbtn').onclick=e=>{$('locker').hidden=!$('locker').hidden;drawLocker();e.target.blur()};
+function drawShop(){drawLocker();for(const u of stands){const[n,cost]=ITEMS[u.k],x=u.c.getContext('2d');x.fillStyle='#123524';x.fillRect(0,0,256,64);x.fillStyle='#ffd83d';x.textAlign='center';x.font='bold 24px sans-serif';
+  x.fillText(n,128,27);x.fillStyle='#fff';x.fillText(!owned.has(u.k)?cost+' coins':u.k==='rpg'?'Owned':u.k===hat||u.k===gskin?'Wearing':'Owned',128,54);u.tx.needsUpdate=true}}
+const standAt=at=>hub&&stands.find(u=>Math.hypot(at.x-u.x,at.z-u.z)<1.8);
+function shopHint(at){if(atAtm(at))return `\n${mode==='vr'?'Coin ATM: use it on PC or phone, or before entering VR':mobile?'Tap Buy: coin ATM':'Press E: coin ATM'}`;if(atTable(at))return `\n${mode==='vr'?'Pull trigger: give 50 coins to a monkey nearby':mobile?'Tap Buy: give coins':'Press E: give coins'}`;const u=standAt(at);return u?`\n${mode==='vr'?'Pull trigger':'Press E'}: ${ITEMS[u.k][0]}${owned.has(u.k)?'':' ('+ITEMS[u.k][1]+' coins)'}`:''}
+function buy(at){if(atTable(at)){openTrade();return}if(atAtm(at)){openAtm();return}const u=standAt(at);if(!u)return;const[n,cost]=ITEMS[u.k];
+ const fresh=!owned.has(u.k);if(fresh){if(coins<cost){$('msg').textContent=`You need ${cost-coins} more coins for ${n}.`;return}coins-=cost;owned.add(u.k);sfx('buy')}
+ if(GUNSKINS[u.k]){gskin=!fresh&&gskin===u.k?'':u.k;save('bb_gskin',gskin);paintMine()}
+ else if(u.k==='pet'){showPet();if(!fresh)say(petReply('hi'))}
+ else if(u.k!=='rpg'){hat=!fresh&&hat===u.k?'':u.k;save('bb_hat',hat)} // press again to take a hat off
+ drawPass();drawShop()}
+drawShop();paintMine();
+// your monkey's replies are written in the game, picked by the words you type
+const REPLIES=[[/hi|hello|hey|yo\b/,['Ooh ooh! Hi!','Hey boss!']],[/name/,['I am Peanut!']],[/banana|food|hungry/,['Banana? YES please!','I love bananas.']],
+ [/coin|money|buy|shop/,['Kill players to earn coins!','You have {coins} coins.']],[/help|tip|how/,['Hide behind stuff to reload.','Ammo crates refill you.']],[/joke|funny/,['Why split? Banana peel!','I tried to ape you.']],[/bye|later/,['Bye bye! Ooh ooh!']]];
+function petReply(t){const hit=REPLIES.find(([re])=>re.test(t.toLowerCase())),list=hit?hit[1]:['Ooh ooh ah ah!','*scratches head*','Ask me for a tip!'];return list[Math.random()*list.length|0].replace('{coins}',coins)}
+let bubble=null,bubbleTime=0;const myPet=hatModel('pet');myPet.scale.setScalar(1.3);myPet.visible=false;scene.add(myPet);
+function say(text){$('petsay').textContent='Peanut: '+text;const c=document.createElement('canvas');c.width=384;c.height=56;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,384,56);x.fillStyle='#000';x.font='bold 24px sans-serif';x.textAlign='center';x.fillText(text,192,37);
+ if(bubble)myPet.remove(bubble);bubble=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));bubble.scale.set(.9,.13,1);bubble.position.y=.5;myPet.add(bubble);bubbleTime=Date.now()+4000;sfx('buy')}
+function showPet(){$('petbox').hidden=false;$('petbtn').hidden=false;if(mode==='pc'){document.exitPointerLock&&document.exitPointerLock();menu(true)}}
+function talk(){const t=$('pettext').value.trim();if(!t)return;$('pettext').value='';say(petReply(t))}
+$('petsend').onclick=talk;$('pettext').onkeydown=e=>{if(e.key==='Enter')talk()};$('petbtn').hidden=!owned.has('pet');
+$('petbtn').onclick=()=>{$('petbox').hidden=!$('petbox').hidden};
+// pets trot along beside their monkey
+function trail(pet,head,yaw){const want=V(-.8,-.7,-1.3).applyAxisAngle(V(0,1,0),yaw).add(head);if(pet.position.distanceTo(want)>8)pet.position.copy(want);pet.position.lerp(want,.08);pet.rotation.y=yaw+Math.PI}
+function pets(){myPet.visible=!!mode&&owned.has('pet');if(myPet.visible){const vr=mode==='vr'&&cam.userData.head;trail(myPet,vr?cam.userData.head:pos.clone().add(V(0,.6,0)),vr?cam.userData.yaw||0:cam.rotation.y)}
+ if(bubble&&Date.now()>bubbleTime){myPet.remove(bubble);bubble=null}
+ for(const o of Object.values(others)){if(o.hasPet&&!o.pet){o.pet=hatModel('pet');o.pet.scale.setScalar(1.3);scene.add(o.pet)}if(o.pet)trail(o.pet,o.head.position,o.head.rotation.y)}}
+
+$('addcoins').onclick=()=>{const n=Math.floor(+$('amt').value);if(role!=='owner'||!(n>0))return;coins+=Math.min(n,1000000);drawPass();drawShop();$('msg').textContent=`Added coins. You have ${coins}.`};
+function setThird(v){third=v;$('tp').textContent='Third person: '+(v?'ON':'off')}
+$('tp').onclick=e=>{setThird(!third);e.target.blur()};
+// touch controls
+const hold=(id,down,up)=>{const b=$(id);b.onpointerdown=e=>{e.preventDefault();wake();down()};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>up&&up()};
+hold('t-fire',()=>mouse=true,()=>mouse=false);hold('t-jump',()=>keys.Space=true,()=>keys.Space=false);
+hold('t-gun',()=>{const g=guns();if(!voting)equip(g[(g.indexOf(cur)+1)%g.length])});hold('t-load',doReload);hold('t-use',()=>buy(pos));hold('t-view',()=>setThird(!third));
+function steer(x,y){const d=Math.hypot(x,y),s=d>40?40/d:1;$('knob').style.transform=`translate(${x*s}px,${y*s}px)`;keys.KeyW=y<-14;keys.KeyS=y>14;keys.KeyA=x<-14;keys.KeyD=x>14}
+let thumb=null;{const b=$('stick'),move=e=>{if(e.pointerId!==thumb)return;const q=b.getBoundingClientRect();steer(e.clientX-q.left-q.width/2,e.clientY-q.top-q.height/2)},end=e=>{if(e.pointerId===thumb){thumb=null;steer(0,0)}};
+ b.onpointerdown=e=>{e.preventDefault();thumb=e.pointerId;b.setPointerCapture(e.pointerId);move(e)};b.onpointermove=move;b.onpointerup=b.onpointercancel=end}
+let swipe=null;{const c=ren.domElement,end=e=>{if(swipe&&e.pointerId===swipe.id)swipe=null};
+ c.onpointerdown=e=>{if(mobile&&!swipe)swipe={id:e.pointerId,x:e.clientX,y:e.clientY}};c.onpointerup=c.onpointercancel=end;
+ c.onpointermove=e=>{if(!swipe||e.pointerId!==swipe.id)return;cam.rotation.y-=(e.clientX-swipe.x)*.006*sens;cam.rotation.x=Math.max(-1.5,Math.min(1.5,cam.rotation.x-(e.clientY-swipe.y)*.006*sens));swipe.x=e.clientX;swipe.y=e.clientY}}
+$('mob').onclick=()=>{if(!mode)mobile=true;start('pc')};
+if(/OculusBrowser|Quest|Pico/i.test(navigator.userAgent))$('mob').disabled=true;
+function graphics(q){ren.setPixelRatio&&!ren.xr.isPresenting&&ren.setPixelRatio([.6,1,Math.min(window.devicePixelRatio||1,2)][q]);
+ cam.far=[70,130,200][q];cam.updateProjectionMatrix();ren.xr.setFramebufferScaleFactor&&!ren.xr.isPresenting&&ren.xr.setFramebufferScaleFactor([.7,1,1.2][q])}
+{const setting=(id,def,apply)=>{const el=$(id),v=load('bb_'+id)??def;el.value=v;apply(+v);el.onchange=el.oninput=()=>{save('bb_'+id,el.value);apply(+el.value)}};
+ setting('gfx',1,graphics);setting('gore',2,v=>gore=v);setting('sens',1,v=>sens=v||1)}
+// gift table: give coins to someone in the shop lobby
+const TABLE=V(10,0,3);mesh(new T.BoxGeometry(2.4,1,1.2),0x2f6b4f,maps.hub.G,TABLE.x,.5,TABLE.z);maps.hub.L.push(new T.Box3(V(8.8,0,2.4),V(11.2,1,3.6)));
+mesh(new T.CylinderGeometry(.25,.25,.3,16),0xf2b90f,maps.hub.G,TABLE.x,1.15,TABLE.z);
+{const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='#123524';x.fillRect(0,0,256,64);x.fillStyle='#ffd83d';x.font='bold 28px sans-serif';x.textAlign='center';x.fillText('Gift Table',128,42);
+ const sign=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));sign.scale.set(2,.5,1);sign.position.set(TABLE.x,2.4,TABLE.z);maps.hub.G.add(sign)}
+const atTable=at=>hub&&Math.hypot(at.x-TABLE.x,at.z-TABLE.z)<2.3;
+function giveCoins(id,n){const o=others[id];n=Math.floor(n);if(!o||o.bot||!(n>0))return;
+ if(role!=='owner'){if(n>coins){$('msg').textContent=`You only have ${coins} coins.`;return}coins-=n;drawPass();drawShop()} // the owner gives for free
+ send({t:'coins',to:id,from:myId,n});sfx('buy');$('msg').textContent=`You gave ${o.name} ${n} coins.`}
+function openTrade(){if(mode==='vr'){const id=Object.keys(others).find(id=>!others[id].bot&&others[id].head.position.distanceTo(cam.userData.head)<5);
+   if(id)giveCoins(id,50);else $('msg').textContent='Nobody is near the gift table.';return}
+ if(document.exitPointerLock)document.exitPointerLock();menu(true);$('trade').hidden=false;const box=$('givelist');box.textContent='';
+ const list=Object.entries(others).filter(([,o])=>!o.bot);if(!list.length)box.textContent='Nobody else is in this lobby yet.';
+ for(const[id,o]of list){const b=document.createElement('button');b.textContent='Give to '+o.name;b.onclick=()=>giveCoins(id,+$('gift').value);box.appendChild(b)}}
+// coin ATM. the game cannot take payments, so each pack is sold on its own itch.io page as a code
+// [coins, price, link to your page for that pack, the code buyers receive]. change the codes first
+const PACKS=[[100,'$1','','BANANA100'],[600,'$5','','BANANA600'],[1500,'$10','','BANANA1500']];
+const used=new Set((load('bb_codes')||'').split(','));
+for(const[n,price,url]of PACKS){const b=document.createElement('button');b.textContent=`${n} coins for ${price}`;
+ b.onclick=()=>{if(url){window.open(url,'_blank');$('msg').textContent='Ask a parent before buying. After paying, type your code here.'}else $('msg').textContent='The coin store is not set up yet.'};$('packs').appendChild(b)}
+$('redeem').onclick=()=>{const code=$('atmcode').value.trim();$('atmcode').value='';const pack=PACKS.find(k=>k[3]===code);
+ if(!pack){$('msg').textContent='That code is not right.';return}if(used.has(code)){$('msg').textContent='That code was already used here.';return}
+ used.add(code);save('bb_codes',[...used].join(','));coins+=pack[0];drawPass();drawShop();sfx('buy');$('msg').textContent=`You got ${pack[0]} coins.`};
+$('atmbtn').onclick=e=>{$('atm').hidden=!$('atm').hidden;e.target.blur()};
+const ATM=V(-10,0,3);mesh(new T.BoxGeometry(1.2,2,.8),0x1f4e8c,maps.hub.G,ATM.x,1,ATM.z);mesh(new T.BoxGeometry(.8,.5,.05),0x7dffb0,maps.hub.G,ATM.x,1.45,ATM.z+.42);maps.hub.L.push(new T.Box3(V(-10.6,0,2.6),V(-9.4,2,3.4)));
+{const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='#123524';x.fillRect(0,0,256,64);x.fillStyle='#ffd83d';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText('ATM',128,43);
+ const sign=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));sign.scale.set(2,.5,1);sign.position.set(ATM.x,2.6,ATM.z);maps.hub.G.add(sign)}
+const atAtm=at=>hub&&Math.hypot(at.x-ATM.x,at.z-ATM.z)<2;
+function openAtm(){if(mode==='vr')return;if(document.exitPointerLock)document.exitPointerLock();menu(true);$('atm').hidden=false}
+// invites: paste your game's web address here (needed on itch.io, where the game can't see it)
+const GAME_URL='';
+$('invite').onclick=()=>{const code=$('code'),started=!!mode;
+ if(!started){if(!code.value.trim())code.value='room'+Math.floor(Math.random()*900000+100000);$('cross').checked=true}
+ const room=code.value.trim().toLowerCase().replace(/[^a-z0-9]/g,''),cross=$('cross').checked,onItch=/itch\.(zone|io)$/.test(location.hostname);
+ let url=GAME_URL||(onItch?'':location.origin+location.pathname);
+ if(url&&!onItch)url+=(url.includes('?')?'&':'?')+'room='+room+(cross?'&cross=1':'');
+ const text=`Play Monk PVP with me! ${url} Room code: ${room||'(leave blank)'}${cross?', tick Crossplay':''}`;
+ const box=$('invitetext');box.hidden=false;box.value=text;box.select();
+ const done=()=>$('msg').textContent='Invite copied. Send it on Discord or Meta, then press Play.',byHand=()=>$('msg').textContent='Copy the text in the box and send it, then press Play.';
+ navigator.clipboard?navigator.clipboard.writeText(text).then(done,byHand):byHand()};
+// opening an invite link fills in the room for you
+{const q=new URLSearchParams((window.location&&location.search)||'');if(q.get('room')){$('code').value=q.get('room').slice(0,12);$('cross').checked=q.get('cross')==='1';$('msg').textContent='Invite loaded. Press Play to join your friend.'}}
+$('pc').onclick=()=>{if(!mode)mobile=false;start('pc')};$('vr').onclick=()=>start('vr');
+if(/OculusBrowser|Quest|Pico/i.test(navigator.userAgent))$('pc').disabled=true;
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>$('vr').disabled=!ok);
+</script></body></html>
